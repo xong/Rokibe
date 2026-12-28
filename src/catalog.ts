@@ -1,0 +1,17 @@
+import type { Activity, Category } from './core/activity';
+import { isUnlocked } from './core/packs';
+import { levelOf, type Profile } from './core/store';
+import { album, seasons } from './extras/places';
+import { musicActivities } from './extras/music';
+import { dragGames } from './games/drag';
+import { painting } from './games/paint';
+import { simpleGames } from './games/simple';
+import { thinkGames } from './games/think';
+import { storyActivities } from './stories/engine';
+
+export const ACTIVITIES: Activity[] = [...simpleGames, ...dragGames, painting, ...thinkGames, ...storyActivities, ...musicActivities];
+export { album, seasons };
+
+/** Was dieses Kind sieht: passend zum Alter und freigeschaltet. */
+export const visibleActivities = (category: Category, p: Profile): Activity[] =>
+  ACTIVITIES.filter((a) => a.category === category && isUnlocked(a.pack) && (p.showAll || (a.minLevel ?? 1) <= levelOf(p.age)));

@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest';
+import { nom, acc } from '../src/art/things';
+import { ExitGesture } from '../src/core/exitGesture';
+import { isUnlocked } from '../src/core/packs';
+import { allowedMs, dayKey, grantMinutes, isOver, PlayClock, rollDay } from '../src/core/playTime';
+import type { Profile } from '../src/core/store';
+import { makeMaze, route } from '../src/games/maze';
+
+const kid = (over: Partial<Profile> = {}): Profile => ({
+  id: 'a', name: '', age: 3, animal: 'hase', limitMin: 20, extraMin: 0, usedDay: '2026-1-1', usedMs: 0,
+  stickers: [], placed: [], showAll: false, ...over,
+});
+
+describe('Ecken-Geste (wie in Romevi)', () => {
+  const [tl, tr, bl, br] = [{ x: 20, y: 30 }, { x: 980, y: 30 }, { x: 20, y: 1970 }, { x: 980, y: 1970 }];
+  const run = (g: ExitGesture, from: number, to: number) => {
+    const events: string[] = [];
+    for (let t = from; t <= to; t += 50) {
+      const e = g.tick(t);
+      if (e !== 'none') events.push(e);
+    }
+    return events;
+  };
+  const touch = (g: ExitGesture, now: number, ...t: { x: number; y: number }[]) => g.onTouches(t, 1000, 2000, 200, now);
+
+  it('beide Diagonalen nacheinander beenden', () => {
+    const g = new ExitGesture();
+    touch(g, 0, tl, br);
+    expect(run(g, 0, 2500)).toEqual(['first']);
+    touch(g, 2500);
+    touch(g, 3500, bl, tr);
+    expect(run(g, 3500, 6000)).toEqual(['complete']);
+    expect(g.isRunning).toBe(false);
+  });
+  it('eine Diagonale dauerhaft oder doppelt beendet nicht', () => {
+    const g = new ExitGesture();
+    touch(g, 0, tl, br);
+    expect(run(g, 0, 60_000)).toEqual(['first']);
+    touch(g, 60_100);
+    touch(g, 60_200, tl, br);
+    expect(run(g, 60_200, 70_000)).toEqual([]);
+  });
+  it('zu kurzes Halten zählt nicht, nach langer Pause beginnt sie von vorn', () => {
+    const g = new ExitGesture();
+    touch(g, 0, tl, br);
+    expect(run(g, 0, 1900)).toEqual([]);
+    run(g, 1950, 2000);
+    touch(g, 2000);
+    run(g, 2000, 7100);
+    expect(g.firstDone).toBeNull();
+  });
+  it('andere Griffe zählen nicht', () => {
+    for (const wrong of [[tl, tr], [tl, bl], [tl], [tl, br, { x: 500, y: 1000 }], [tl, { x: 500, y: 1000 }]]) {
+      const g = new ExitGesture();
+      touch(g, 0, ...wrong);
+      expect(g.isRunning).toBe(false);
+    }
+  });
+});
+
+describe('Spielzeit', () => {
+  it('endet genau am Limit, unbegrenzt nie', () => {
+    expect(isOver(kid({ usedMs: 20 * 60_000 - 1 }))).toBe(false);
+    expect(isOver(kid({ usedMs: 20 * 60_000 }))).toBe(true);
+    expect(isOver(kid({ limitMin: 0, usedMs: 1e12 }))).toBe(false);
+  });
+  it('mehr Zeit zählt ab jetzt, auch nach langem Überziehen', () => {
+    const p = kid({ usedMs: 35 * 60_000 });
+    grantMinutes(p, 10);
+    expect(allowedMs(p) - p.usedMs).toBe(10 * 60_000);
+  });
+  it('beginnt am nächsten Tag neu', () => {
+    const p = kid({ usedMs: 99, extraMin: 10 });
+    rollDay(p, '2026-1-1');
+    expect(p.usedMs).toBe(99);
+    rollDay(p, dayKey(new Date(2026, 0, 2)));
+    expect([p.usedMs, p.extraMin]).toEqual([0, 0]);
+  });
+  it('zählt Pausen und Standby nicht mit', () => {
+    const p = kid();
+    const c = new PlayClock();
+    c.tick(p, 0, true);
+    c.tick(p, 1000, true);
+    c.tick(p, 2000, false);
+    c.tick(p, 9000, true);
+    c.tick(p, 10_000, true);
+    c.tick(p, 9_999_000, true);
+    expect(p.usedMs).toBe(2000);
+  });
+});
+
+it('Labyrinth: jede Zelle ist über offene Wege erreichbar', () => {
+  for (let i = 0; i < 200; i++) {
+    const m = makeMaze(5);
+    for (let cell = 1; cell < 25; cell++) {
+      let here = 0;
+      for (const step of route(m, 0, cell)) {
+        expect(m.open[here]!.has(step)).toBe(true);
+        here = step;
+      }
+      expect(here).toBe(cell);
+    }
+  }
+});
+
+it('Kostenpflichtige Pakete sind bis zum Kauf gesperrt', () => {
+  expect(isUnlocked('entdecker', { entdecker: { free: false } })).toBe(false);
+  expect(isUnlocked('entdecker', { entdecker: { free: true } })).toBe(true);
+});
+
+it('Artikel stimmen', () => {
+  expect([nom('hase'), acc('hase'), acc('ball'), acc('katze'), nom('haus')]).toEqual(['der Hase', 'den Hasen', 'den Ball', 'die Katze', 'das Haus']);
+});
