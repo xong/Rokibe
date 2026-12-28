@@ -76,7 +76,7 @@ public class KidModeTest {
         SystemClock.sleep(1_500);
         shot("4-ausbruch");
         assertTrue(KidLockPlugin.isPinned(context));
-        assertNotNull(device.findObject(By.text("Spiele")));
+        waitFor(By.text("Spiele"));
 
         // Eine Diagonale reicht nicht.
         hold(true);
@@ -105,15 +105,24 @@ public class KidModeTest {
             if (device.wait(Until.findObject(selector), 1_000) != null) return;
         }
         shot("fehler");
-        throw new AssertionError("Nicht gefunden: " + selector);
+        throw new AssertionError("Nicht gefunden: " + selector + "\n" + screenText());
     }
 
     private void waitUntil(String message, boolean pinned) {
         long end = SystemClock.uptimeMillis() + 15_000;
         while (KidLockPlugin.isPinned(context) != pinned) {
-            assertTrue(message, SystemClock.uptimeMillis() < end);
+            if (SystemClock.uptimeMillis() > end) throw new AssertionError(message + "\n" + screenText());
             SystemClock.sleep(200);
         }
+    }
+
+    /** Sichtbare Texte, damit ein Fehler auch ohne Bildschirmfoto verständlich ist. */
+    private String screenText() {
+        StringBuilder out = new StringBuilder();
+        for (UiObject2 o : device.findObjects(By.text(java.util.regex.Pattern.compile("(?s).+")))) {
+            out.append(o.getApplicationPackage()).append(": ").append(o.getText()).append(" ").append(o.getVisibleBounds()).append('\n');
+        }
+        return out.toString();
     }
 
     /** Zwei Finger 2,4 s in gegenüberliegende Ecken legen. */
