@@ -79,19 +79,20 @@ const goodNight: Story = {
 const personal: Story = {
   id: 'dein-abenteuer', title: 'Dein Abenteuer', cover: 'stern', pack: 'geschichten', personal: true,
   pages(p) {
-    const name = p.name || 'Mika';
+    // Der Name steht immer als eigener Satz, damit Kibi ihn einzeln sprechen kann.
+    const name = `${p.name || 'Mika'}!`;
     const a = p.animal;
     return [
-      { id: '1', bg: 'zimmer', text: `Es war einmal ein Kind, das hieß ${name}. Eines Morgens klopfte es ans Fenster. Draußen saß Kibi!`, props: [
-        { art: 'kibi', x: 72, y: 34, size: 28, says: `Guten Morgen, ${name}!`, anim: 'hop' }, { art: 'teddy', x: 28, y: 74, size: 28, says: 'Kuschel, kuschel!' }] },
-      { id: '2', bg: 'wiese', text: `${name}, komm schnell!, rief Kibi. Ich habe eine Überraschung für dich. Auf der Wiese wartete ${nom(a)}.`, props: [
-        { art: a, x: 60, y: 62, size: 48, says: `Hallo ${name}!`, anim: 'hop' }, { art: 'kibi', x: 24, y: 52, size: 32, says: 'Überraschung!' }] },
-      { id: '3', bg: 'wald', text: `${cap(nom(a))} hatte etwas verloren: einen goldenen Stern. ${name} suchte überall. Findest du ihn auch? Tippe auf den Stern!`, props: [
+      { id: '1', bg: 'zimmer', text: `Es war einmal ein Kind, das hieß: ${name} Eines Morgens klopfte es ans Fenster. Draußen saß Kibi!`, props: [
+        { art: 'kibi', x: 72, y: 34, size: 28, says: `Guten Morgen! ${name}`, anim: 'hop' }, { art: 'teddy', x: 28, y: 74, size: 28, says: 'Kuschel, kuschel!' }] },
+      { id: '2', bg: 'wiese', text: `${name} Komm schnell, rief Kibi. Ich habe eine Überraschung für dich! Auf der Wiese wartete ${nom(a)}.`, props: [
+        { art: a, x: 60, y: 62, size: 48, says: `Hallo! ${name}`, anim: 'hop' }, { art: 'kibi', x: 24, y: 52, size: 32, says: 'Überraschung!' }] },
+      { id: '3', bg: 'wald', text: `${cap(nom(a))} hatte etwas verloren: einen goldenen Stern. Alle suchten überall. Findest du ihn auch? Tippe auf den Stern!`, props: [
         { art: 'stern', x: 74, y: 74, size: 18, anim: 'sway' }, { art: 'busch', x: 40, y: 74, size: 32 }, { art: a, x: 18, y: 66, size: 34, says: 'Wo ist er nur?' }], task: { prop: 0, times: 1, sound: 'pop', effect: 'hop' } },
-      { id: '4', bg: 'nacht', text: `Zusammen brachten sie den Stern zurück an den Himmel. Dort leuchtet er jetzt, extra für ${name}.`, props: [
-        { art: 'stern', x: 40, y: 24, size: 24, anim: 'float', says: `Blink, blink, ${name}!` }, { art: a, x: 40, y: 72, size: 36 }, { art: 'kibi', x: 66, y: 68, size: 30 }] },
-      { id: '5', bg: 'zimmer', text: `Danke, ${name}!, sagten alle. Du bist ein richtig guter Freund. Und wenn ${name} aus dem Fenster schaut, winkt der Stern zurück.`, props: [
-        { art: 'herz', x: 50, y: 30, size: 22, anim: 'float' }, { art: a, x: 32, y: 66, size: 40, says: `Danke, ${name}!`, anim: 'hop' }, { art: 'kibi', x: 68, y: 66, size: 34, says: 'Bis bald!' }] },
+      { id: '4', bg: 'nacht', text: `Zusammen brachten sie den Stern zurück an den Himmel. Dort leuchtet er jetzt, extra für dich! ${name}`, props: [
+        { art: 'stern', x: 40, y: 24, size: 24, anim: 'float', says: 'Blink, blink!' }, { art: a, x: 40, y: 72, size: 36 }, { art: 'kibi', x: 66, y: 68, size: 30 }] },
+      { id: '5', bg: 'zimmer', text: `Danke! ${name} Du bist ein richtig guter Freund, sagten alle. Und wenn du aus dem Fenster schaust, winkt der Stern zurück.`, props: [
+        { art: 'herz', x: 50, y: 30, size: 22, anim: 'float' }, { art: a, x: 32, y: 66, size: 40, says: `Danke! ${name}`, anim: 'hop' }, { art: 'kibi', x: 68, y: 66, size: 34, says: 'Bis bald!' }] },
     ];
   },
 };

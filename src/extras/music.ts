@@ -79,20 +79,23 @@ const HAND = (up: number, wiggle = false) => {
     `<g class="finger" style="--i:${i}"><rect x="${x - 6.5}" y="${i < up ? y : 60}" width="13" height="${i < up ? 90 - y : 28}" rx="6.500" fill="#f3c39b" transform="rotate(${r} ${x} 84)"/></g>`).join('')}<rect x="26" y="62" width="50" height="42" rx="18" fill="#f3c39b"/><circle cx="44" cy="80" r="2.500" fill="#2a2230"/><circle cx="58" cy="80" r="2.500" fill="#2a2230"/><path d="M45 88 q6 5 12 0" stroke="#2a2230" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
 };
 
+const PLAYS: [string, number, boolean][][] = [
+  [['Das ist der Daumen,', 1, false], ['der schüttelt die Pflaumen,', 2, false], ['der hebt sie auf,', 3, false], ['der trägt sie nach Haus,', 4, false], ['und der kleine Schelm isst sie alle wieder auf!', 5, true]],
+  [['Zehn kleine Zappelmänner zappeln hin und her,', 5, true], ['zehn kleinen Zappelmännern fällt das gar nicht schwer.', 5, true], ['Zehn kleine Zappelmänner spielen jetzt Versteck,', 5, false], ['zehn kleine Zappelmänner sind auf einmal weg!', 0, false]],
+];
+/** Der ganze Reim je Zeile, zum Vertonen. */
+export const FINGER_LINES = PLAYS.flat().map(([text]) => text);
+
 const fingerPlay: Activity = {
   id: 'fingerspiele', title: 'Fingerspiele', category: 'musik', pack: 'musik', icon: HAND(5),
   start(ctx) {
-    const plays: [string, number, boolean][][] = [
-      [['Das ist der Daumen,', 1, false], ['der schüttelt die Pflaumen,', 2, false], ['der hebt sie auf,', 3, false], ['der trägt sie nach Haus,', 4, false], ['und der kleine Schelm isst sie alle wieder auf!', 5, true]],
-      [['Zehn kleine Zappelmänner zappeln hin und her,', 5, true], ['zehn kleinen Zappelmännern fällt das gar nicht schwer.', 5, true], ['Zehn kleine Zappelmänner spielen jetzt Versteck,', 5, false], ['zehn kleine Zappelmänner sind auf einmal weg!', 0, false]],
-    ];
     void (async () => {
       await ctx.say('Zeig mir deine Hände und mach mit!');
-      for (const lines of shuffle(plays)) {
+      for (const lines of shuffle(PLAYS)) {
         for (const [text, up, wiggle] of lines) {
           if (!ctx.alive) return;
           const right = h('div', { html: HAND(up, wiggle) });
-          const hands = lines === plays[1] ? h('div', { class: 'row hands' }, h('div', { class: 'mirror', html: HAND(up, wiggle) }), right) : h('div', { class: 'row hands' }, right);
+          const hands = lines === PLAYS[1] ? h('div', { class: 'row hands' }, h('div', { class: 'mirror', html: HAND(up, wiggle) }), right) : h('div', { class: 'row hands' }, right);
           ctx.stage.replaceChildren(h('div', { class: 'col' }, hands, h('p', { class: 'lyrics still', text })));
           await ctx.say(text, { quiet: true, rate: 0.8 });
           if (!(await ctx.wait(900))) return;
@@ -103,7 +106,7 @@ const fingerPlay: Activity = {
   },
 };
 
-const MOVES: [text: string, animal: string, anim: string][] = [
+export const MOVES: [text: string, animal: string, anim: string][] = [
   ['Hüpf wie ein Frosch!', 'frosch', 'm-jump'], ['Flieg wie ein Eisvogel! Schlag mit den Flügeln!', 'kibi', 'm-fly'],
   ['Stampf wie ein großer Bär!', 'baer', 'm-stomp'], ['Schleich leise wie eine Katze!', 'katze', 'm-sneak'],
   ['Wackel wie eine Ente!', 'ente', 'm-wobble'], ['Kriech langsam wie eine Schnecke!', 'schnecke', 'm-sneak'],
@@ -130,7 +133,7 @@ const movement: Activity = {
   },
 };
 
-const BRUSH = ['Zuerst die Kauflächen unten. Hin und her!', 'Jetzt die Kauflächen oben. Hin und her!', 'Nun außen, in kleinen Kreisen. Eine Seite!', 'Und die andere Seite, immer im Kreis!', 'Jetzt innen. Fege von Rot nach Weiß!', 'Und noch einmal innen, oben und unten!'];
+export const BRUSH = ['Zuerst die Kauflächen unten. Hin und her!', 'Jetzt die Kauflächen oben. Hin und her!', 'Nun außen, in kleinen Kreisen. Eine Seite!', 'Und die andere Seite, immer im Kreis!', 'Jetzt innen. Fege von Rot nach Weiß!', 'Und noch einmal innen, oben und unten!'];
 const BRUSH_SECONDS = 120;
 
 const teeth: Activity = {
@@ -166,7 +169,7 @@ const teeth: Activity = {
   },
 };
 
-const LANGUAGES = [
+export const LANGUAGES = [
   { code: 'de-DE', name: 'Deutsch' }, { code: 'en-GB', name: 'English' }, { code: 'fr-FR', name: 'Français' },
   { code: 'es-ES', name: 'Español' }, { code: 'it-IT', name: 'Italiano' }, { code: 'tr-TR', name: 'Türkçe' },
 ];
@@ -215,8 +218,9 @@ const words: Activity = {
 
 export const musicActivities = [songs, fingerPlay, movement, teeth, words];
 
-/** Spricht den Namen eines Bildes, bei Tieren mit Ruf. */
-export function introduce(ctx: Ctx, id: string): void {
+/** Name eines Bildes, bei Tieren mit Ruf. */
+export function introduction(id: string): string {
   const call = ANIMALS.find((a) => a.id === id)?.call;
-  void ctx.say(call ? `${cap(nom(id))}! ${call}!` : `${cap(nom(id))}!`);
+  return call ? `${cap(nom(id))}! ${call}!` : `${cap(nom(id))}!`;
 }
+export const introduce = (ctx: Ctx, id: string): void => void ctx.say(introduction(id));

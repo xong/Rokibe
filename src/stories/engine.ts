@@ -77,7 +77,8 @@ function tell(ctx: Ctx, story: Story): void {
         if (count >= times) return;
         count++;
         sfx[sound]();
-        if (effect === 'away') el.style.setProperty('--away', String(count / times));
+        if (effect === 'away' && count === times) el.classList.add('gone');
+        else if (effect === 'away') el.style.setProperty('--away', String(count / times));
         else animate(el.firstElementChild!, effect === 'shake' ? 'nope' : 'hop');
         if (count < times) return;
         el.classList.remove('target');

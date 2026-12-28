@@ -10,7 +10,7 @@ import { introduce } from './music';
 /** Alle sammelbaren Sticker. */
 export const STICKERS = [
   ...ANIMALS.map((a) => a.id),
-  ...THINGS.map((t) => t.id).filter((id) => !['tuer', 'nase', 'mund', 'tonne', 'dose', 'tisch', 'gras', 'busch', 'kiste', 'stein', 'toepfchen', 'zahn', 'buerste', 'kissen'].includes(id)),
+  ...THINGS.map((t) => t.id).filter((id) => !['tuer', 'nase', 'mund', 'tonne', 'dose', 'tisch', 'gras', 'busch', 'kiste', 'stein', 'toepfchen', 'zahn', 'buerste', 'kissen', 'salat', 'heu', 'zange', 'tuch', 'topf', 'knopf', 'flasche'].includes(id)),
 ];
 
 /** Schenkt einen neuen Sticker, solange noch welche fehlen. */
@@ -81,7 +81,7 @@ export const album: Activity = {
   },
 };
 
-const SEASONS: Record<Season, { icon: string; text: string; things: [id: string, x: number, y: number, size: number, says: string][] }> = {
+export const SEASONS: Record<Season, { icon: string; text: string; things: [id: string, x: number, y: number, size: number, says: string][] }> = {
   fruehling: { icon: 'blume', text: 'Im Frühling blühen die Bäume, und die Vögel bauen Nester.', things: [
     ['blume', 20, 70, 26, 'Die Blumen wachsen!'], ['hase', 42, 66, 28, 'Der Hase hoppelt über die Wiese.'], ['schmetterling', 58, 34, 16, 'Der erste Schmetterling!'], ['ente', 74, 78, 24, 'Die Ente hat Küken bekommen.'], ['biene', 30, 32, 14, 'Die Biene sucht Blüten.']] },
   sommer: { icon: 'sonne', text: 'Im Sommer ist es warm, und wir können baden.', things: [

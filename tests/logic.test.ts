@@ -5,11 +5,12 @@ import { isUnlocked } from '../src/core/packs';
 import { allowedMs, dayKey, grantMinutes, isOver, PlayClock, rollDay } from '../src/core/playTime';
 import { addTurnTime, gameEnded, newTurns, nextKid, startTurn, whatNext, type Turns } from '../src/core/turns';
 import type { Profile } from '../src/core/store';
+import { nextStep, openStep, ramp, stepAfter, stepDone, STEPS, variant } from '../src/core/steps';
 import { makeMaze, route } from '../src/games/maze';
 
 const kid = (over: Partial<Profile> = {}): Profile => ({
   id: 'a', name: '', age: 3, animal: 'hase', limitMin: 20, extraMin: 0, usedDay: '2026-1-1', usedMs: 0,
-  stickers: [], placed: [], showAll: false, ...over,
+  stickers: [], placed: [], showAll: false, progress: {}, allLevels: false, colored: {}, ...over,
 });
 
 describe('Ecken-Geste (wie in Romevi)', () => {
@@ -92,8 +93,8 @@ describe('Spielzeit', () => {
 
 it('Labyrinth: jede Zelle ist über offene Wege erreichbar', () => {
   for (let i = 0; i < 200; i++) {
-    const m = makeMaze(5);
-    for (let cell = 1; cell < 25; cell++) {
+    const m = makeMaze(6, 4);
+    for (let cell = 1; cell < 24; cell++) {
       let here = 0;
       for (const step of route(m, 0, cell)) {
         expect(m.open[here]!.has(step)).toBe(true);
@@ -152,5 +153,29 @@ describe('Abwechselnd spielen', () => {
   });
   it('allein mit Restzeit geht es einfach weiter', () => {
     expect(whatNext(group({ mode: 'spiel', due: true }, {}, full, full))).toBe('weiter');
+  });
+});
+
+describe('Level', () => {
+  it('startet je nach Alter und öffnet eines nach dem anderen', () => {
+    expect([2, 3, 5].map((age) => nextStep(kid({ age }), 'x'))).toEqual([1, 4, 8]);
+    const p = kid({ age: 2 });
+    stepDone(p, 'x', 1);
+    expect([nextStep(p, 'x'), openStep(p, 'x'), nextStep(p, 'y')]).toEqual([2, 2, 1]);
+    stepDone(p, 'x', 12);
+    stepDone(p, 'x', 3); // ein altes Level noch einmal gespielt
+    expect(nextStep(p, 'x')).toBe(13);
+    stepDone(p, 'x', STEPS);
+    expect(nextStep(p, 'x')).toBe(STEPS);
+    expect(openStep(kid({ allLevels: true }), 'x')).toBe(STEPS);
+  });
+  it('geht nach dem letzten Level mit schweren Leveln weiter', () => {
+    expect(stepAfter(1)).toBe(2);
+    expect([stepAfter(STEPS, () => 0), stepAfter(STEPS, () => 0.999)]).toEqual([16, 30]);
+  });
+  it('wird gleichmäßig schwerer und wechselt die Aufgaben', () => {
+    const values = Array.from({ length: STEPS }, (_, i) => ramp(i + 1, [1, 2, 3]));
+    expect([values[0], values[9], values[10], values[29]]).toEqual([1, 1, 2, 3]);
+    expect([3, 4, 5, 6].map((s) => variant(s, 4, ['a', 'b', 'c']))).toEqual(['a', 'b', 'c', 'a']);
   });
 });

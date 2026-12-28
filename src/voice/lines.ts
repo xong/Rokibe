@@ -1,0 +1,102 @@
+/** Alle Sätze, die Kibi sagen kann. Daraus vertont `npm run voice` die Stimme. Neue Texte hier ergänzen. */
+import { BUBBLE_LINES, COUNTABLE, COUNT_LINES, HIDERS, LOUD_IDS, NUMBERS, PEEK_LINES, PRAISE, SOUND_LINES } from '../games/simple';
+import { CLOTHES, DRESS_LINES, FOOD, FOOD_LINES, nameLine, SHADOWS, SHAPE_IDS, SHAPE_LINES, SIZE_COUNT, THEMES, TIDY_LINES } from '../games/drag';
+import { MEMORY_KEYS, MEMORY_LINES, RHYMES, RHYME_LINES, SEEK_LINES, SEEK_POOL, SOUND_KINDS } from '../games/think';
+import { ANIMALS } from '../art/animals';
+import { cap, PAINTABLE, TINT_IDS } from '../art/things';
+import { BONUS_EVERY, STEPS } from '../core/steps';
+import { newProfile } from '../core/store';
+import { sentences } from '../core/voice';
+import { BRUSH, FINGER_LINES, introduction, LANGUAGES, MOVES, WORDS } from '../extras/music';
+import { SEASONS, STICKERS } from '../extras/places';
+import { CHEERS, stickerLine, tapAnimal } from '../screens/cheers';
+import { FAVOURITES, STORIES } from '../stories/content';
+import { NAMES } from './names';
+
+export interface Line { lang: string; text: string; /** Gutenachtgeschichte: langsamer. */ calm?: boolean }
+
+const range = (n: number, from = 1) => Array.from({ length: n }, (_, i) => i + from);
+
+const FIXED = [
+  // Oberfläche
+  'Hallo! Was wollen wir machen?', 'Toll gespielt! Jetzt bist du dran:', 'Jetzt ist das nächste Kind dran!',
+  'Du darfst noch fertig spielen. Danach ist das nächste Kind dran. Danach ist Schluss für heute.',
+  'Schluss für heute! Kibi ist müde und schläft jetzt. Bis morgen!', 'Ende der Geschichte!',
+  // Spiele
+  BUBBLE_LINES.alle(), BUBBLE_LINES.zahl(), 'Hör gut zu!', 'Tippe die Tiere an und hör gut zu!', 'Wer versteckt sich da? Und wer ist das?', 'Pass gut auf!',
+  'Hier macht alles Musik. Tippe auf die Blumen!', 'Wo sind mehr?', 'Welche Form passt in welches Loch? Geschafft!', 'Klein, mittel oder groß? Welche passt wohin?',
+  'Die Tiere haben Hunger. Was frisst wer?', 'Die Tiere haben großen Hunger. Gib jedem so viel, wie es möchte!', 'Mmh, lecker! Jetzt sind alle satt!',
+  'Räum auf! Jede Farbe hat ihre Kiste.', 'Was gehört in welche Kiste?', 'Schau genau! Farbe und Ding müssen passen.', 'Alles aufgeräumt!',
+  'Was ziehen wir an? Das passt heute nicht.', 'Setz das Bild zusammen!', 'Das Bild ist fertig!', 'Zu wem gehört welcher Schatten? Alle gefunden!', 'Wer wirft diesen Schatten?',
+  'Finde immer zwei gleiche Bilder!', 'Schau genau hin! Auch die Farbe muss stimmen.', 'Finde zu jedem Bild den Schatten!', 'Finde zu jeder Zahl die Sterne!', 'Alle Paare gefunden!',
+  'Hör zu und spiel es nach!', 'Hör noch einmal zu!', 'Du hast alles nachgespielt!', 'Finde zwei Karten, die gleich klingen!',
+  'Finde immer zwei Bilder, die sich reimen!', 'Das reimt sich! Was reimt sich nicht?', 'Was fehlt hier?', 'Was kommt als Nächstes?',
+  'Führ mich mit dem Finger zum Fisch!', 'Sammle alle Sterne und führ mich dann zum Fisch!', 'Alle Sterne! Jetzt zum Fisch!', 'Hol erst alle Sterne!', 'Mmh, ein Fisch! Danke, dass du mir geholfen hast!',
+  'Mal, was du möchtest!', 'Such dir ein Bild aus!', 'Nimm eine Farbe und tippe auf eine Fläche!', 'Wunderschön! Dein Bild ist fertig!',
+  // Musik, Sticker
+  'Welches Lied möchtest du hören?', 'Schön gesungen!', 'Zeig mir deine Hände und mach mit!', 'Puh! Jetzt atmen wir tief ein. Und wieder aus.', 'Blitzeblank! Jetzt ausspucken.',
+  'So klingen Wörter in anderen Sprachen!', 'Tippe auf einen Sticker und schieb ihn, wohin du magst!', 'Hier sammelst du Sticker. Spiel etwas, dann bekommst du einen!',
+];
+
+function* speech(): Generator<string> {
+  yield* FIXED;
+  yield* PRAISE;
+  yield* CHEERS;
+  for (const n of range(STEPS / BONUS_EVERY)) yield `Level ${n * BONUS_EVERY} geschafft!`;
+  for (const id of STICKERS) yield* [stickerLine(id), introduction(id)];
+  for (const id of FAVOURITES) yield tapAnimal(id);
+  for (const name of ['Mika', ...NAMES]) yield `${name}!`;
+  // Einfache Spiele
+  for (const t of TINT_IDS) yield* [BUBBLE_LINES.farbe(t), TIDY_LINES.color(t)];
+  for (const id of ['frosch', 'katze', 'ente', 'biene', 'fisch', 'maus', 'schmetterling', 'stern']) yield BUBBLE_LINES.freund(id);
+  for (const a of ANIMALS) if (a.call) yield `${a.call}!`;
+  for (const id of LOUD_IDS) yield* [SOUND_LINES.shows(id), SOUND_LINES.who(id)];
+  for (const id of HIDERS) yield* [PEEK_LINES.found(id), PEEK_LINES.where(id), PEEK_LINES.other(id)];
+  for (const n of range(10)) yield* [`${cap(NUMBERS[n]!)}!`, COUNT_LINES.pick(n)];
+  for (const id of Object.keys(COUNTABLE)) yield* [COUNT_LINES.howMany(id), ...range(10).map((n) => COUNT_LINES.these(n, id))];
+  for (const a of range(5)) for (const b of range(5)) yield* [COUNT_LINES.plus(a, b), COUNT_LINES.sum(a, b)];
+  // Ziehspiele
+  for (const id of SHAPE_IDS) yield SHAPE_LINES.name(id);
+  for (const i of range(SIZE_COUNT, 0)) yield SHAPE_LINES.size(i);
+  for (const [animal, food] of FOOD) yield* [FOOD_LINES.likes(animal, food), FOOD_LINES.full(animal)];
+  for (const t of THEMES) yield* [t.text, t.done];
+  for (const id of Object.keys(CLOTHES)) yield* [DRESS_LINES.right(id), DRESS_LINES.wrong(id)];
+  for (const id of SHADOWS) yield nameLine(id);
+  // Denkspiele
+  for (const id of MEMORY_KEYS) yield MEMORY_LINES.twice(id);
+  for (const id of SHADOWS) yield MEMORY_LINES.shadow(id);
+  for (const id of PAINTABLE) for (const t of TINT_IDS) yield* [MEMORY_LINES.tint(id, t), SEEK_LINES.where(id, t), SEEK_LINES.other(id, t), SEEK_LINES.found(id, t)];
+  for (const kind of Object.values(SOUND_KINDS)) yield `${cap(kind.name)}!`;
+  for (const id of SEEK_POOL) yield* [SEEK_LINES.where(id), SEEK_LINES.other(id), SEEK_LINES.found(id)];
+  for (const [a, b] of RHYMES) yield* [RHYME_LINES.ask(a), RHYME_LINES.ask(b), RHYME_LINES.pair(a, b), RHYME_LINES.pair(b, a), RHYME_LINES.odd(a), RHYME_LINES.odd(b)];
+  // Musik und Jahreszeiten
+  yield* FINGER_LINES;
+  yield* MOVES.map(([text]) => text);
+  yield* BRUSH;
+  for (const s of Object.values(SEASONS)) yield* [s.text, ...s.things.map((t) => t[4])];
+}
+
+export function allLines(): Line[] {
+  const lines = new Map<string, Line>();
+  const add = (text: string, lang = 'de', calm = false) => {
+    const key = `${lang}|${text.trim()}`;
+    if (!lines.has(key)) lines.set(key, { lang, text: text.trim(), ...(calm && { calm }) });
+  };
+  // Geschichten: jede Seite an einem Stück, das klingt am natürlichsten. Persönliche satzweise.
+  for (const story of STORIES) {
+    if (story.personal) {
+      for (const animal of FAVOURITES) for (const page of story.pages({ ...newProfile(), animal })) {
+        for (const text of [page.text, ...page.props.map((p) => p.says ?? '')]) sentences(text).forEach((s) => add(s));
+      }
+    } else for (const page of story.pages(newProfile())) {
+      add(page.text, 'de', story.bedtime);
+      for (const p of page.props) if (p.says) sentences(p.says).forEach((s) => add(s));
+    }
+  }
+  for (const text of speech()) sentences(text).forEach((s) => add(s));
+  LANGUAGES.forEach((l, i) => {
+    add(l.name, l.code.slice(0, 2));
+    for (const word of Object.values(WORDS)) add(word[i]!, l.code.slice(0, 2));
+  });
+  return [...lines.values()];
+}

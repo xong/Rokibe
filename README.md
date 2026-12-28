@@ -4,7 +4,8 @@ Spiele und Geschichten für Kinder ab 2 Jahren, für iPhone, iPad und Android. K
 
 ## Was drin ist
 
-- **Spiele:** Seifenblasen, Wer macht Muh?, Kuckuck!, Klangwiese, Zählen, Formen, Tiere füttern, Aufräumen, Anziehen, Puzzle, Schattenraten, Malen und Stempeln, Memory, Geräusche-Memory, Wimmelbild, Reimpaare, Muster, Labyrinth. Schwierigkeit und Auswahl richten sich nach dem Alter.
+- **Spiele:** Seifenblasen, Wer macht Muh?, Kuckuck!, Klangwiese, Zählen, Formen, Tiere füttern, Aufräumen, Anziehen, Puzzle, Schattenraten, Ausmalbilder, Malen und Stempeln, Memory, Hören und Merken, Wimmelbild, Reimpaare, Muster, Labyrinth. Die Auswahl richtet sich nach dem Alter.
+- **Level:** 16 Spiele haben je 30 Level. Sie werden langsam schwerer und wechseln zwischen mehreren Aufgabenarten. Alle fünf Level gibt es einen Sticker. Die grüne Zahl im Spiel öffnet die Levelkarte.
 - **Geschichten:** Vorlesen, Mitmachen, Entscheiden, Gute Nacht, eine Geschichte mit dem Namen des Kindes und Alltagsthemen. Eltern können jede Seite selbst einsprechen oder eigene Geschichten aufnehmen.
 - **Musik und mehr:** Kinderlieder, Fingerspiele, Bewegungspause, Zahnputz-Timer, Wörter in sechs Sprachen, Stickeralbum, Jahreszeiten.
 
@@ -27,7 +28,13 @@ Pro Kind und Tag. Ist die Zeit um, darf das laufende Spiel oder die Geschichte n
 
 ## Mehrere Kinder
 
-Jedes Kind hat eigenen Namen, Alter, Lieblingstier, Sticker und Spielzeit. Unter „Abwechselnd spielen“ wechselt die App nach jedem Spiel oder nach 3 bis 15 Minuten zum nächsten Kind. Wer keine Spielzeit mehr hat, wird übersprungen. Schluss ist erst, wenn alle fertig sind.
+Jedes Kind hat eigenen Namen, Alter, Lieblingstier, Sticker und Spielzeit. Unter „Abwechselnd spielen“ wechselt die App nach jedem Level oder nach 3 bis 15 Minuten zum nächsten Kind. Wer keine Spielzeit mehr hat, wird übersprungen. Schluss ist erst, wenn alle fertig sind.
+
+## Kibis Stimme
+
+Alle festen Sätze sind mit dem Sprachmodell Supertonic 3 vertont und liegen in `public/voice/kibi.mp3`. Die Lizenz (OpenRAIL-M) erlaubt auch den Verkauf, verlangt aber den Hinweis auf computererzeugte Sprache, der im Elternbereich steht. Seltene Vornamen spricht die Stimme des Geräts.
+
+Nach Textänderungen neue Sätze in `src/voice/lines.ts` aufnehmen und neu vertonen, siehe `tools/voice.py`. `npm test` meldet Sätze ohne Aufnahme.
 
 ## Entwicklung
 
@@ -38,6 +45,7 @@ npm install
 npm run dev                # im Browser ansehen
 npm test                   # Logik und Inhalte
 npm run build && npm run e2e   # spielt alles einmal durch, benötigt Playwright
+node tools/voice-lines.mjs zeilen.json && python3 tools/voice.py zeilen.json …   # neu vertonen
 npm run sync               # Web-Teil in die Android- und iOS-Projekte übernehmen
 cd android && ./gradlew assembleRelease
 node tools/icons.mjs       # Symbole und Startbilder neu erzeugen, benötigt Playwright
@@ -48,7 +56,8 @@ node tools/icons.mjs       # Symbole und Startbilder neu erzeugen, benötigt Pla
 | `src/games`, `src/extras` | Spiele, Musik, Sticker, Jahreszeiten |
 | `src/stories/content.ts` | Alle Geschichten als reine Daten |
 | `src/art` | Zeichnungen als SVG |
-| `src/core` | Ton, Sprache, Speicher, Zeitlimit, Kindermodus |
+| `src/core` | Ton, Sprache, Level, Speicher, Zeitlimit, Kindermodus |
+| `src/voice` | Alle vertonten Sätze und ihr Verzeichnis |
 | `src/core/packs.ts` | Inhaltspakete, einzeln auf kostenpflichtig umstellbar |
 
 Jedes Spiel und jede Geschichte gehört zu einem Paket. `free: false` blendet ein Paket aus, bis der Store den Kauf über `grantPack` meldet. Das Bezahlen selbst ist noch nicht eingebaut.

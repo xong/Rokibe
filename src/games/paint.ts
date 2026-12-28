@@ -1,7 +1,9 @@
 import type { Activity } from '../core/activity';
+import { sheetSvg, SHEETS, type Sheet } from '../art/coloring';
 import { art, COLORS } from '../art/things';
 import { sfx } from '../core/audio';
-import { h, rnd } from '../core/dom';
+import { animate, h, rnd } from '../core/dom';
+import { save } from '../core/store';
 
 const PALETTE = [COLORS.rot, '#f58a3a', COLORS.gelb, COLORS.gruen, COLORS.blau, COLORS.lila, '#ee6fa3', '#8a5a2f', '#33323a', '#ffffff'];
 const STAMPS = ['stern', 'blume', 'schmetterling', 'fisch'];
@@ -130,3 +132,75 @@ export const painting: Activity = {
     void ctx.say('Mal, was du möchtest!');
   },
 };
+
+/* ---------- Ausmalbilder ---------- */
+
+const TINTS = ['#e5484d', '#f58a3a', '#ffd23f', '#6bbf4b', '#2f8a4b', '#7fdcf0', '#3b8fe0', '#2c4a9a', '#8a63cf', '#f49ac1', '#8a5a2f', '#f3c39b', '#9aa1ab', '#33323a'];
+
+export const coloring: Activity = {
+  id: 'ausmalen', title: 'Ausmalbilder', category: 'spiele', pack: 'basis', freeSeconds: 180,
+  icon: sheetSvg(SHEETS.find((s) => s.id === 'fisch')!, ['#cfeef6', '#f3dfa8', '#f58a3a', '#fff', '#ffd23f', '#3b8fe0', '#fff', '#ffd23f']),
+  start(ctx) {
+    const { profile } = ctx;
+    let color: string | null = TINTS[0]!;
+
+    /** Alle Motive als kleine Vorschau, schon Gemaltes ist zu sehen. */
+    const gallery = () => {
+      ctx.stage.replaceChildren(h('div', { class: 'gallery' }, ...SHEETS.map((sheet) => {
+        const b = h('button', { class: 'thumb', 'aria-label': sheet.id, 'data-next': sheet === SHEETS[0], html: sheetSvg(sheet, profile.colored[sheet.id]) });
+        b.addEventListener('click', () => {
+          sfx.tap();
+          open(sheet);
+        });
+        return b;
+      })));
+      void ctx.say('Such dir ein Bild aus!');
+    };
+
+    const open = (sheet: Sheet) => {
+      const colors = (profile.colored[sheet.id] ??= []);
+      const paper = h('div', { class: 'paper coloring', html: sheetSvg(sheet, colors) });
+      const areas = [...paper.querySelectorAll<SVGElement>('.area')];
+      let cheered = areas.every((_, i) => colors[i]);
+      const mark = () => areas.forEach((a, i) => a.toggleAttribute('data-next', i === areas.findIndex((_, k) => !colors[k])));
+      areas.forEach((area, i) => area.addEventListener('pointerdown', () => {
+        colors[i] = color;
+        area.setAttribute('fill', color ?? '#fff');
+        animate(area, 'dab');
+        sfx.pop();
+        save();
+        mark();
+        if (cheered || !areas.every((_, k) => colors[k])) return;
+        cheered = true;
+        sfx.win();
+        animate(paper, 'hop');
+        void ctx.say('Wunderschön! Dein Bild ist fertig!');
+      }));
+      const choose = (el: HTMLElement, value: string | null) => {
+        tools.querySelector('.on')?.classList.remove('on');
+        el.classList.add('on');
+        color = value;
+        sfx.tap();
+      };
+      const tools = h('div', { class: 'tools' }, ...TINTS.map((t, i) => {
+        const b = h('button', { class: `paint${t === color ? ' on' : ''}`, 'aria-label': `Farbe ${i + 1}`, style: `background:${t}` });
+        b.addEventListener('click', () => choose(b, t));
+        return b;
+      }));
+      const eraser = h('button', { class: `paint eraser${color ? '' : ' on'}`, 'aria-label': 'Radierer' });
+      eraser.addEventListener('click', () => choose(eraser, null));
+      const back = h('button', { class: 'paint sheet pages', 'aria-label': 'Anderes Bild', html: PAGES });
+      back.addEventListener('click', () => {
+        sfx.tap();
+        gallery();
+      });
+      tools.append(eraser, back);
+      ctx.stage.replaceChildren(h('div', { class: 'painter colorer' }, paper, tools));
+      mark();
+      void ctx.say('Nimm eine Farbe und tippe auf eine Fläche!');
+    };
+    gallery();
+  },
+};
+
+const PAGES = '<svg viewBox="0 0 100 100"><g fill="#fff" stroke="#0b78a6" stroke-width="6"><rect x="8" y="10" width="36" height="36" rx="6"/><rect x="56" y="10" width="36" height="36" rx="6"/><rect x="8" y="56" width="36" height="36" rx="6"/><rect x="56" y="56" width="36" height="36" rx="6"/></g></svg>';

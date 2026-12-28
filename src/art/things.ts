@@ -48,6 +48,21 @@ const THING_ART: Record<string, string> = {
   toepfchen: '<path d="M18 46 H82 Q80 86 62 86 H38 Q20 86 18 46 Z" fill="#59b7a5"/><ellipse cx="50" cy="44" rx="38" ry="11" fill="#7dd0c0"/><ellipse cx="50" cy="44" rx="24" ry="6" fill="#2f8576"/><path d="M80 52 Q96 52 92 66 Q88 74 78 70" stroke="#59b7a5" stroke-width="7" fill="none"/>',
   schaufel: '<path d="M50 8 V52 M38 8 H62" stroke="#b87a45" stroke-width="8" '+L+'/><path d="M32 50 H68 V72 Q66 92 50 94 Q34 92 32 72 Z" fill="var(--c,#e5484d)"/>',
   rucksack: '<path d="M36 20 Q36 6 50 6 Q64 6 64 20" stroke="#a33a3e" stroke-width="7" fill="none"/><rect x="18" y="16" width="64" height="74" rx="18" fill="#e5484d"/><rect x="26" y="52" width="48" height="28" rx="8" fill="#c4373c"/><path d="M34 60 H66" stroke="#ffd34d" stroke-width="5" stroke-linecap="round"/>',
+  brot: '<path d="M14 42 Q6 20 30 18 H70 Q94 20 86 42 L82 84 Q50 92 18 84 Z" fill="#c98b4e"/><path d="M22 42 Q18 27 32 26 H68 Q82 27 78 42 L75 77 Q50 83 25 77 Z" fill="#f6dcae"/><path d="M38 44 l6 6 M56 40 l5 7 M46 62 l6 5 M64 60 l-4 7" stroke="#d9b277" stroke-width="4" '+L+'/>',
+  salat: '<path d="M50 92 C14 90 4 62 16 48 C8 34 24 20 36 24 C42 8 60 8 66 24 C80 20 94 36 84 48 C96 64 84 90 50 92 Z" fill="#6bbf4b"/><path d="M50 88 V40 M50 70 L30 52 M50 62 L70 46 M50 80 L76 66 M50 82 L24 70" stroke="#c9eba5" stroke-width="5" '+L+'/>',
+  heu: '<path d="M8 86 Q10 44 50 34 Q90 44 92 86 Z" fill="#e8c25a"/><path d="M18 78 L36 50 M32 82 L46 42 M50 84 L52 40 M68 82 L58 44 M82 78 L68 52 M24 62 L10 54 M76 60 L92 50 M40 40 L34 24 M60 40 L68 22" stroke="#b98e2c" stroke-width="4" '+L+'/>',
+  topf: '<path d="M14 40 H86 V74 Q86 88 72 88 H28 Q14 88 14 74 Z" fill="var(--c,#d9533f)"/><path d="M14 50 H4 V60 H14 M86 50 H96 V60 H86" stroke="#33323a" stroke-width="6" '+L+'/><rect x="10" y="30" width="80" height="12" rx="6" fill="#b9bec7"/><circle cx="50" cy="24" r="7" fill="#33323a"/><path d="M26 54 V72" stroke="#fff" stroke-opacity=".5" stroke-width="6" stroke-linecap="round"/>',
+  knopf: '<circle cx="50" cy="50" r="42" fill="var(--c,#3b8fe0)"/><circle cx="50" cy="50" r="31" fill="#fff" opacity=".28"/><g fill="#22384a"><circle cx="39" cy="39" r="6.500"/><circle cx="61" cy="39" r="6.500"/><circle cx="39" cy="61" r="6.500"/><circle cx="61" cy="61" r="6.500"/></g>',
+  kanne: '<path d="M72 38 Q96 34 92 56 Q88 72 70 70" stroke="#3b8fe0" stroke-width="8" fill="none"/><path d="M26 54 L6 34 Q12 28 20 32 L34 44 Z" fill="#3b8fe0"/><path d="M28 30 H70 Q82 60 70 90 H28 Q16 60 28 30 Z" fill="#59a5ea"/><rect x="26" y="22" width="46" height="11" rx="5" fill="#2a6fb5"/><circle cx="49" cy="17" r="7" fill="#2a6fb5"/><circle cx="49" cy="60" r="11" fill="#fff"/><circle cx="49" cy="60" r="5" fill="#ffd34d"/>',
+  tanne: '<rect x="43" y="80" width="14" height="16" fill="#8a5a2f"/><path d="M50 4 L72 34 H62 L82 60 H70 L92 84 H8 L30 60 H18 L38 34 H28 Z" fill="#2f8a4b" stroke="#2f8a4b" stroke-width="4" stroke-linejoin="round"/><path d="M50 16 L60 32 M50 42 L66 58" stroke="#5fb87a" stroke-width="5" '+L+'/>',
+  flasche: '<path d="M40 8 H60 V28 Q74 38 74 54 V84 Q74 94 64 94 H36 Q26 94 26 84 V54 Q26 38 40 28 Z" fill="#7fcb8f"/><rect x="38" y="2" width="24" height="12" rx="4" fill="#e5484d"/><rect x="26" y="54" width="48" height="24" fill="#fff"/><path d="M36 66 q6 -8 14 0 t14 0" stroke="#3b8fe0" stroke-width="5" '+L+'/>',
+  tasche: '<path d="M32 38 Q32 10 50 10 Q68 10 68 38" stroke="#8a4a2f" stroke-width="8" fill="none"/><path d="M12 36 H88 L94 82 Q94 92 84 92 H16 Q6 92 6 82 Z" fill="#c96f3a"/><path d="M12 36 H88 L84 60 Q50 72 16 60 Z" fill="#a9552a"/><circle cx="50" cy="65" r="7" fill="#ffd34d"/>',
+  tuch: '<path d="M8 20 Q50 32 92 16 L84 84 Q64 74 50 86 Q34 76 14 88 Z" fill="#ee6fa3"/><g fill="#fff"><circle cx="30" cy="42" r="6"/><circle cx="54" cy="46" r="6"/><circle cx="76" cy="38" r="6"/><circle cx="36" cy="66" r="6"/><circle cx="64" cy="66" r="6"/></g>',
+  schlange: '<path d="M22 28 C22 60 44 40 48 58 C52 84 14 66 18 84 C22 96 60 92 80 82 C96 74 84 60 74 66" stroke="#6bbf4b" stroke-width="15" '+L+'/><ellipse cx="24" cy="22" rx="16" ry="14" fill="#6bbf4b"/><circle cx="19" cy="18" r="3.400" fill="#2a2230"/><circle cx="31" cy="18" r="3.400" fill="#2a2230"/><path d="M8 26 L-2 28 M-2 28 l-4 -4 M-2 28 l-3 5" stroke="#e5484d" stroke-width="3" '+L+'/><path d="M45 60 l8 -3 M30 82 l2 8 M62 82 l3 8" stroke="#ffd34d" stroke-width="5" '+L+'/>',
+  zange: '<path d="M46 48 C40 34 34 24 38 8 L48 16 L49 34 Z M54 48 C60 34 66 24 62 8 L52 16 L51 34 Z" fill="#8d95a1"/><path d="M52 50 Q36 64 30 94 M48 50 Q64 64 70 94" stroke="#e5484d" stroke-width="11" '+L+'/><circle cx="50" cy="48" r="8" fill="#5e6470"/><circle cx="50" cy="48" r="3" fill="#cfd3da"/>',
+  wal: '<path d="M6 58 C6 36 28 30 50 34 C68 36 74 46 80 48 C86 46 84 36 78 30 C88 28 94 34 92 42 C98 38 102 44 98 52 C92 58 88 58 86 62 C82 84 58 90 38 86 C16 82 6 74 6 58 Z" fill="#4a90c8"/><path d="M10 68 C30 78 56 76 74 70 C66 84 52 88 38 86 C22 83 12 78 10 68 Z" fill="#dff0fa"/><circle cx="26" cy="54" r="4" fill="#22384a"/><path d="M36 24 V12 M36 14 q-10 -12 -14 0 M36 14 q10 -12 14 0" stroke="#7fcdee" stroke-width="5" '+L+'/>',
+  schal: '<path d="M16 22 Q50 46 84 22 V42 Q50 64 16 42 Z" fill="#4fae3f"/><path d="M56 46 L74 40 L84 88 H62 Z" fill="#5fc04e"/><path d="M60 64 L78 58 M62 78 L82 72 M30 34 L28 48 M46 40 V54" stroke="#fff" stroke-width="5" '+L+'/><path d="M64 88 V96 M72 88 V96 M80 88 V96" stroke="#4fae3f" stroke-width="4" '+L+'/>',
+  hahn: '<path d="M70 62 C98 60 98 24 84 14 C86 26 78 24 80 34 C70 28 70 40 72 48 Z" fill="#2f8a4b"/><path d="M42 84 V96 M56 84 V96" stroke="#f08a2c" stroke-width="5" '+L+'/><path d="M20 34 C22 20 44 18 46 38 C50 54 66 56 78 50 C82 74 66 88 48 86 C28 84 16 62 20 34 Z" fill="#c9653a"/><path d="M42 58 Q58 58 66 64 Q58 78 44 72 Z" fill="#a34a26"/><path d="M22 22 C16 8 26 6 28 14 C28 2 38 4 36 14 C42 6 50 12 44 24 Z" fill="#e5484d"/><path d="M20 34 L4 40 L20 44 Z" fill="#f5b92e"/><path d="M22 46 q-6 12 2 14 q8 -2 4 -13 Z" fill="#e5484d"/><circle cx="30" cy="32" r="4" fill="#2a2230"/>',
 };
 THING_ART.teddy = ANIMAL_ART.baer!.replaceAll('#9a6a45', '#d9a05c').replaceAll('#d9b48c', '#f6dcae') + '<path d="M50 66 L36 60 V74 Z M50 66 L64 60 V74 Z" fill="#e5484d"/><circle cx="50" cy="67" r="4" fill="#a33a3e"/>';
 
@@ -63,6 +78,9 @@ export const THINGS: Named[] = (
     ['tasse', 'Tasse', 'f'], ['teddy', 'Teddy', 'm'], ['kissen', 'Kissen', 'n'], ['tuer', 'Tür', 'f'], ['busch', 'Busch', 'm'],
     ['kiste', 'Kiste', 'f'], ['stein', 'Stein', 'm'], ['zahn', 'Zahn', 'm'], ['buerste', 'Zahnbürste', 'f'],
     ['toepfchen', 'Töpfchen', 'n'], ['schaufel', 'Schaufel', 'f'], ['rucksack', 'Rucksack', 'm'],
+    ['brot', 'Brot', 'n'], ['salat', 'Salat', 'm'], ['heu', 'Heu', 'n'], ['topf', 'Topf', 'm'], ['knopf', 'Knopf', 'm'], ['kanne', 'Kanne', 'f'],
+    ['tanne', 'Tanne', 'f'], ['flasche', 'Flasche', 'f'], ['tasche', 'Tasche', 'f'], ['tuch', 'Tuch', 'n'], ['schlange', 'Schlange', 'f'],
+    ['zange', 'Zange', 'f'], ['wal', 'Wal', 'm'], ['schal', 'Schal', 'm'], ['hahn', 'Hahn', 'm'],
   ] as const
 ).map(([id, name, gender]) => ({ id, name, gender }));
 
@@ -94,3 +112,18 @@ export const art = (id: string, color?: string): string =>
 export const COLORS = {
   rot: '#e5484d', blau: '#3b8fe0', gelb: '#f7c325', gruen: '#4fae3f', lila: '#8a63cf',
 } as const;
+
+/** Dinge, die sich umfärben lassen, und ihre Farben mit gebeugtem Eigenschaftswort. */
+export const PAINTABLE = ['ball', 'auto', 'klotz', 'buch', 'schuh', 'hut', 'schirm', 'blume', 'topf', 'knopf', 'hose', 'schaufel'];
+export const TINTS = { rot: 'rote', blau: 'blaue', gelb: 'gelbe', gruen: 'grüne' } as const;
+export type Tint = keyof typeof TINTS;
+export const TINT_IDS = Object.keys(TINTS) as Tint[];
+
+/** „der rote Ball“ */
+export const nomTint = (id: string, t: Tint): string => nom(id).replace(' ', ` ${TINTS[t]} `);
+/** „den roten Ball“ */
+export const accTint = (id: string, t: Tint): string => acc(id).replace(' ', ` ${TINTS[t]}${named(id).gender === 'm' ? 'n' : ''} `);
+
+/** Eine Menge gleicher Dinge zum Zählen, übersichtlich im Raster. */
+export const heap = (id: string, n: number): string =>
+  `<span class="heap" style="--k:${n === 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : 4}">${`<span>${art(id)}</span>`.repeat(n)}</span>`;

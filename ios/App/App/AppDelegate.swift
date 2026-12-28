@@ -1,8 +1,11 @@
+import AVFoundation
 import UIKit
 import Capacitor
 
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        // Kibi soll auch bei stummgeschaltetem Klingelton zu hören sein, wie in einer Hörspiel-App.
+        try? AVAudioSession.sharedInstance().setCategory(.playback)
         return true
     }
 

@@ -28,7 +28,7 @@ const speedUp = () => {
   performance.now = () => now() * F;
 };
 
-const kid = (over = {}) => ({ id: 'k1', name: 'Mika', age: 3, animal: 'fuchs', limitMin: 0, extraMin: 0, usedDay: '', usedMs: 0, stickers: ['kuh', 'ball'], placed: [], showAll: true, ...over });
+const kid = (over = {}) => ({ id: 'k1', name: 'Mika', age: 3, animal: 'fuchs', limitMin: 0, extraMin: 0, usedDay: '', usedMs: 0, stickers: ['kuh', 'ball'], placed: [], showAll: true, progress: {}, ...over });
 const stateOf = (p, more = {}) => ({ onboarded: true, kidMode: false, current: 'k1', profiles: [kid(p)], volumeCap: 60, lockVolume: true, ...more });
 
 async function open(viewport, state, { fast = true, touch = false } = {}) {
@@ -37,6 +37,7 @@ async function open(viewport, state, { fast = true, touch = false } = {}) {
   page.on('pageerror', (e) => problems.push(`Fehler: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && problems.push(`Konsole: ${m.text()}`));
   if (fast) await page.addInitScript(speedUp);
+  await page.addInitScript(() => (window.spokenByDevice = []));
   if (state) await page.addInitScript((s) => localStorage.getItem('rokibe') ?? localStorage.setItem('rokibe', s), JSON.stringify(state));
   await page.goto(URL);
   return page;
@@ -80,6 +81,49 @@ const outside = (page) => page.evaluate(() => [...document.querySelectorAll('.st
 const SIZES = { handyquer: { width: 780, height: 360 }, handyhoch: { width: 390, height: 780 }, tablet: { width: 1180, height: 820 } };
 let played = 0;
 
+/** Nach einem Level geht es von selbst weiter. Dann zurück zur Übersicht. */
+async function leaveLevel(page, name) {
+  if (await page.$('.party .again')) return page.click('.party .round:not(.again)', { force: true });
+  const before = await page.textContent('.levelbadge');
+  await page.waitForSelector('.party', { state: 'detached', timeout: 8000 }).catch(() => problems.push(`${name}: nächstes Level startet nicht`));
+  const now = await page.textContent('.levelbadge');
+  expect(Number(now) === Number(before) + 1, `${name}: auf Level ${before} folgt ${now}`);
+  await page.click('.homebutton');
+}
+
+/** Spielt ausgewählte Level aller Levelspiele. */
+async function levels(size, steps) {
+  const all = ['seifenblasen', 'werMachtMuh', 'kuckuck', 'zaehlen', 'formen', 'fuettern', 'aufraeumen', 'anziehen', 'puzzle', 'schatten', 'memory', 'geraeuschememory', 'wimmelbild', 'reime', 'muster', 'labyrinth'];
+  const page = await open(SIZES[size], stateOf({ age: 5, allLevels: true }));
+  for (const id of all) {
+    if (only && !only.includes(id)) continue;
+    await page.goto(URL);
+    await page.click('.pad[aria-label="Spiele"]');
+    while (!(await page.$(`.tile[data-id="${id}"]`))) await page.click('.turn.next');
+    await page.click(`.tile[data-id="${id}"]`);
+    for (const step of steps) {
+      const name = `${size}-${id}-level${step}`;
+      await page.click('.levelbadge');
+      await page.waitForSelector('.steps');
+      await page.click(`.step[aria-label="Level ${step}"]`);
+      await page.waitForTimeout(450);
+      await shot(page, name);
+      const cut = await outside(page);
+      expect(!cut.length, `${name}: ragt aus dem Bild: ${cut}`);
+      expect(await solve(page, name), `${name}: nicht lösbar`);
+      played++;
+      if (!(await page.$('.party'))) continue;
+      if (await page.$('.party .again')) {
+        await page.waitForTimeout(100);
+        await page.click('.party .again', { force: true });
+      }
+      await page.waitForSelector('.party', { state: 'detached', timeout: 8000 }).catch(() => problems.push(`${name}: nächstes Level startet nicht`));
+    }
+    await unspoken(page, `${size}-${id}`);
+  }
+  await page.context().close();
+}
+
 /** Eine Runde durch alle Menüs in einer Größe und Altersstufe. */
 async function tour(size, age) {
   const page = await open(SIZES[size], stateOf({ age }));
@@ -109,7 +153,8 @@ async function tour(size, age) {
       expect(solved, `${name}: nicht lösbar`);
       await shot(page, `${name}-ende`);
       played++;
-      if (await page.$('.party')) await page.click('.party .round:not(.again)', { force: true });
+      if (await page.$('.path')) await leaveLevel(page, name);
+      else if (await page.$('.party')) await page.click('.party .round:not(.again)', { force: true });
       else if (!solved) await page.click('.homebutton');
       await page.waitForSelector('.menu', { timeout: 5000 });
       await page.click('.menu .homebutton');
@@ -121,13 +166,24 @@ async function tour(size, age) {
     await shot(page, `${size}-${pad}`);
     await page.click('.homebutton');
   }
+  await unspoken(page, `${size}-${age}`);
   await page.context().close();
 }
-const tours = [['handyquer', 3], ['handyquer', 5], ['handyhoch', 3], ['handyhoch', 5], ['tablet', 2], ['tablet', 5]];
+
+/** Alles, was nicht in Kibis Stimme vertont ist. */
+async function unspoken(page, where) {
+  if (!process.env.MUTE) for (const text of new Set(await page.evaluate(() => window.spokenByDevice))) problems.push(`Nicht vertont (${where}): ${text}`);
+}
+const part = process.env.PART; // 'level' oder 'rest', damit sich die Prüfung aufteilen lässt
+if (part !== 'rest') {
+  const [size, from] = (process.env.LEVELS ?? 'handyquer:1').split(':');
+  await levels(size, Array.from({ length: Math.ceil((31 - from) / 3) }, (_, i) => Number(from) + i * 3)).catch((e) => problems.push(`Level ${size}: ${e.message.split('\n')[0]}`));
+}
+const tours = part === 'level' ? [] : [['handyquer', 3], ['handyquer', 5], ['handyhoch', 3], ['handyhoch', 5], ['tablet', 2], ['tablet', 5]];
 await Promise.all(tours.map(([size, age]) => tour(size, age).catch((e) => problems.push(`${size}-${age}: ${e.message.split('\n')[0]}`))));
 
 // Spielzeit: Das laufende Spiel darf zu Ende gespielt werden, danach ist Schluss.
-{
+if (part !== 'level') {
   const today = new Date();
   const usedDay = `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
   const page = await open(SIZES.tablet, stateOf({ limitMin: 5, usedDay, usedMs: 5 * 60_000 - 9000 }));
@@ -164,13 +220,13 @@ await Promise.all(tours.map(([size, age]) => tour(size, age).catch((e) => proble
 }
 
 // Mehrere Kinder: beim ersten Start anlegen, dann abwechselnd spielen.
-{
+if (part !== 'level') {
   const page = await open(SIZES.tablet, null);
   await page.fill('.field input', 'Mika');
   await page.click('text=+ Weiteres Kind');
   await page.fill('.field input', 'Lena');
   await page.click('.chip[aria-label="Esel"]');
-  await page.click('.chip:text-is("Nach jedem Spiel")');
+  await page.click('.chip:text-is("Nach jedem Level")');
   await page.click('.kids .chip:text-is("Mika")');
   if (SHOTS) {
     await page.setViewportSize({ width: 820, height: 1500 });
@@ -195,7 +251,7 @@ await Promise.all(tours.map(([size, age]) => tour(size, age).catch((e) => proble
 }
 
 // Kindermodus: kein Elternknopf, heraus nur mit beiden Diagonalen.
-{
+if (part !== 'level') {
   const page = await open({ width: 390, height: 780 }, stateOf({}, { kidMode: true }), { fast: false, touch: true });
   await page.waitForSelector('.home');
   expect(!(await page.$('.parentbutton')), 'Kindermodus: Elternknopf sichtbar');
@@ -219,8 +275,70 @@ await Promise.all(tours.map(([size, age]) => tour(size, age).catch((e) => proble
   await page.context().close();
 }
 
+// „Weck den Bären!“: Die Wolke muss nach jedem Tipp noch ganz erreichbar sein, auch wenn die Animation fertig ist.
+if (part !== 'level') await Promise.all(Object.values(SIZES).map(async (viewport) => {
+  const page = await open(viewport, stateOf({}), { fast: false });
+  await page.click('.pad[aria-label="Geschichten"]');
+  await page.click('.tile[data-id="weck-den-baeren"]');
+  for (const times of [3, 4, 3]) {
+    for (let i = 0; i < times; i++) {
+      await page.waitForTimeout(1100);
+      const box = await (await page.$('.prop.target')).boundingBox();
+      const visible = box.x >= -box.width * 0.2 && box.x + box.width <= viewport.width + box.width * 0.2;
+      expect(visible, `Bär ${viewport.width}: Ziel ragt nach ${i} Tipps aus dem Bild`);
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    }
+    await page.click('.nextpage.pulse', { force: true });
+  }
+  expect(await page.waitForSelector('.storytext:has-text("Honig")', { timeout: 3000 }).catch(() => null), `Bär ${viewport.width}: Wolke lässt sich nicht wegpusten`);
+  await page.context().close();
+}));
+
+// Ausmalbilder: Farbe wählen, Fläche tippen, nach dem Neustart ist alles noch da.
+if (part !== 'level') {
+  const page = await open(SIZES.tablet, stateOf({}));
+  const enter = async () => {
+    await page.click('.pad[aria-label="Spiele"]');
+    while (!(await page.$('.tile[data-id="ausmalen"]'))) await page.click('.turn.next');
+    await page.click('.tile[data-id="ausmalen"]');
+  };
+  await enter();
+  const sheets = await page.$$eval('.thumb', (t) => t.map((x) => x.getAttribute('aria-label')));
+  for (const id of sheets) {
+    await page.click(`.thumb[aria-label="${id}"]`);
+    // Jede Fläche muss irgendwo mit dem Finger zu treffen sein.
+    const hidden = await page.evaluate(() => {
+      const paper = document.querySelector('.coloring .sheet').getBoundingClientRect();
+      const hits = {};
+      for (let x = paper.left; x < paper.right; x += 6) for (let y = paper.top; y < paper.bottom; y += 6) {
+        const a = document.elementFromPoint(x, y)?.dataset?.area;
+        if (a !== undefined) hits[a] = (hits[a] ?? 0) + 1;
+      }
+      return [...document.querySelectorAll('.coloring .area')].map((a) => a.dataset.area).filter((a) => (hits[a] ?? 0) < 8);
+    });
+    expect(!hidden.length, `Ausmalen ${id}: Flächen kaum zu treffen: ${hidden}`);
+    const count = await page.$$eval('.coloring .area', (all) => {
+      all.forEach((a, i) => {
+        document.querySelectorAll('.colorer .paint:not(.eraser, .pages)')[(i * 5) % 14].click();
+        a.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      });
+      return all.length;
+    });
+    await page.waitForTimeout(120);
+    await shot(page, `ausmalen-${id}`);
+    const saved = await page.evaluate((s) => JSON.parse(localStorage.getItem('rokibe')).profiles[0].colored[s]?.filter(Boolean).length, id);
+    expect(saved === count, `Ausmalen ${id}: ${saved} von ${count} Flächen gespeichert`);
+    await page.click('.pages');
+  }
+  await page.reload();
+  await enter();
+  expect(await page.$eval('.thumb .area', (a) => a.getAttribute('fill') !== '#fff'), 'Ausmalen: Bild ist nach dem Neustart weg');
+  await shot(page, 'ausmalen-galerie');
+  await page.context().close();
+}
+
 // Erster Start
-{
+if (part !== 'level') {
   const page = await open({ width: 390, height: 780 }, null);
   await page.waitForSelector('.parents');
   await shot(page, 'eltern-0-willkommen');

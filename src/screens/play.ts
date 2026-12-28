@@ -1,22 +1,25 @@
 import type { Activity, Ctx } from '../core/activity';
-import { art, named } from '../art/things';
+import { art } from '../art/things';
 import { sfx } from '../core/audio';
 import { h, pick } from '../core/dom';
 import { hush, onSpeech, say } from '../core/speech';
+import { BONUS_EVERY, nextStep, stepAfter, stepDone, STEPS } from '../core/steps';
 import { levelOf, profile, save, state } from '../core/store';
-import { gameEnded, nextKid, whatNext } from '../core/turns';
+import { gameEnded, whatNext } from '../core/turns';
 import { awardSticker } from '../extras/places';
+import { CHEERS, stickerLine } from './cheers';
+import { levelMap, levelPath } from './levels';
 import { ICONS, kibi, show } from './shell';
 
 const HINT_AFTER = 9000;
-const CHEERS = ['Super gemacht!', 'Das war toll!', 'Du bist spitze!', 'Juhu, geschafft!'];
 
 /** Meldet der laufenden Aktivität, dass Spielzeit oder Runde vorbei sind. */
 let announceEnd: (() => void) | null = null;
 export const notifyTimeUp = (): void => announceEnd?.();
 
-export function play(activity: Activity, goHome: () => void): void {
+export function play(activity: Activity, goHome: () => void, level?: number): void {
   const p = profile();
+  const step = activity.steps ? (level ?? nextStep(p, activity.id)) : 1;
   const stage = h('div', { class: 'stage' });
   const bubble = h('p', { class: 'speech' });
   const bird = kibi(() => void repeat());
@@ -51,7 +54,7 @@ export function play(activity: Activity, goHome: () => void): void {
   };
 
   const ctx: Ctx = {
-    stage, level: levelOf(p.age), profile: p,
+    stage, level: levelOf(p.age), step, profile: p,
     get alive() { return alive; },
     async say(text, o = {}) {
       if (!alive) return false;
@@ -74,7 +77,10 @@ export function play(activity: Activity, goHome: () => void): void {
         end();
         return goHome();
       }
-      celebrate(o.text ?? pick(CHEERS));
+      if (!activity.steps) return celebrate(o.text ?? pick(CHEERS));
+      stepDone(p, activity.id, step);
+      if (step % BONUS_EVERY === 0 || step === STEPS) celebrate(`${pick(CHEERS)} Level ${step} geschafft!`);
+      else levelUp();
     },
   };
   const repeat = () => ctx.say(spoken, options);
@@ -104,6 +110,19 @@ export function play(activity: Activity, goHome: () => void): void {
     goHome();
   });
 
+  if (activity.steps) {
+    // Die Zahl zeigt das Level. Antippen öffnet die Levelkarte.
+    const badge = h('button', { class: 'levelbadge', 'aria-label': `Level ${step}, Levelkarte öffnen`, text: String(step) });
+    badge.addEventListener('click', () => {
+      sfx.tap();
+      if (!finished) gameEnded(state.turns, false, performance.now() - started);
+      end();
+      if (whatNext(state) !== 'weiter') return goHome();
+      levelMap(activity, p, (n) => play(activity, goHome, n), goHome);
+    });
+    side.append(badge);
+  }
+
   if (activity.freeSeconds) {
     const done = h('button', { class: 'round donebutton', 'aria-label': 'Fertig', html: ICONS.check });
     done.addEventListener('click', () => ctx.finish());
@@ -115,9 +134,28 @@ export function play(activity: Activity, goHome: () => void): void {
     screen.classList.add('lastround');
     // Geschichten und Schlaflieder nicht unterbrechen, der Mond am Rand genügt.
     side.append(h('span', { class: 'moon', html: art('mond') }));
-    if (activity.category === 'spiele') void say(`Du darfst noch fertig spielen. ${whatNext(state) === 'wechsel' ? `Danach ist ${nextKid(state)!.name || 'das nächste Kind'} dran.` : 'Danach ist Schluss für heute.'}`);
+    if (activity.category === 'spiele') void say(`Du darfst noch fertig spielen. ${whatNext(state) === 'wechsel' ? 'Danach ist das nächste Kind dran.' : 'Danach ist Schluss für heute.'}`);
     if (activity.freeSeconds) later(() => ctx.finish(), activity.freeSeconds * 1000);
   };
+
+  const goOn = () => {
+    end();
+    play(activity, goHome, activity.steps ? stepAfter(step) : undefined);
+  };
+
+  /** Kleiner Jubel nach einem Level: Kibi hüpft ein Seerosenblatt weiter, dann geht es von selbst los. */
+  function levelUp(): void {
+    gameEnded(state.turns, true, 0);
+    save();
+    const over = whatNext(state) !== 'weiter';
+    sfx.win();
+    screen.append(h('div', { class: 'party small' }, levelPath(step)));
+    void ctx.say(pick(CHEERS)).then(() => later(() => {
+      if (!over) return goOn();
+      end();
+      goHome();
+    }, 500));
+  }
 
   function celebrate(text: string): void {
     const sticker = awardSticker(p);
@@ -125,12 +163,9 @@ export function play(activity: Activity, goHome: () => void): void {
     save();
     const over = whatNext(state) !== 'weiter';
     sfx.win();
-    const again = h('button', { class: 'round again', 'aria-label': 'Noch einmal', html: ICONS.again });
+    const again = h('button', { class: 'round again', 'aria-label': activity.steps ? 'Nächstes Level' : 'Noch einmal', html: activity.steps ? ICONS.next : ICONS.again });
     const home = h('button', { class: 'round', 'aria-label': 'Zur Übersicht', html: ICONS.home });
-    again.addEventListener('click', () => {
-      end();
-      play(activity, goHome);
-    });
+    again.addEventListener('click', goOn);
     home.addEventListener('click', () => {
       end();
       goHome();
@@ -143,7 +178,8 @@ export function play(activity: Activity, goHome: () => void): void {
     screen.append(h('div', { class: 'party' }, confetti, cheer,
       sticker ? h('div', { class: 'won', html: art(sticker) }) : null,
       over ? null : h('div', { class: 'row' }, home, again)));
-    const message = sticker ? `${text} Du bekommst einen Sticker: ${named(sticker).name}!` : text;
+    if (activity.steps) screen.querySelector('.party')!.append(levelPath(step));
+    const message = sticker ? `${text} ${stickerLine(sticker)}` : text;
     void ctx.say(message).then(() => {
       if (!over || !alive) return;
       later(() => {

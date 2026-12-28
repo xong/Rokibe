@@ -6,6 +6,8 @@ import type { Level, Profile } from './store';
 export interface Ctx {
   stage: HTMLElement;
   level: Level;
+  /** Aktuelles Level (1 bis STEPS) bei Spielen mit `steps`, sonst 1. */
+  step: number;
   profile: Profile;
   /** Spricht und merkt sich den Text, damit Kibi ihn auf Antippen wiederholt. false = unterbrochen. */
   say(text: string, options?: SayOptions): Promise<boolean>;
@@ -34,5 +36,7 @@ export interface Activity {
    * bleiben so viele Sekunden, dann endet es sanft von selbst.
    */
   freeSeconds?: number;
+  /** Spiel mit Leveln: `ctx.step` bestimmt Aufgabe und Schwierigkeit. */
+  steps?: boolean;
   start(ctx: Ctx): void;
 }

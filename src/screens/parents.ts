@@ -75,7 +75,7 @@ function kidsEditor(p: Profile): HTMLElement {
 }
 
 const TURN_MODES: { value: Turns['mode']; text: string }[] = [
-  { value: 'aus', text: 'Aus' }, { value: 'spiel', text: 'Nach jedem Spiel' },
+  { value: 'aus', text: 'Aus' }, { value: 'spiel', text: 'Nach jedem Level' },
   ...[3, 5, 10, 15].map((n) => ({ value: n, text: `Alle ${n} Min.` })),
 ];
 
@@ -90,7 +90,7 @@ function turnsCard(): HTMLElement {
     }),
     on && state.profiles.length > 2 ? h('div', { class: 'choice' }, h('span', { class: 'choicelabel', text: 'Wer macht mit?' }),
       ...state.profiles.map((x) => toggle(label(x), '', !turns.skip.includes(x.id), (v) => (turns.skip = v ? turns.skip.filter((id) => id !== x.id) : [...turns.skip, x.id])))) : null,
-    note('Kibi ruft das nächste Kind auf, das dann auf sein Lieblingstier tippt. Ein laufendes Spiel oder eine Geschichte darf immer noch zu Ende gehen. Jedes Kind behält sein eigenes Alter, seine Sticker und seine Spielzeit.'));
+    note('„Nach jedem Level“ gilt auch für jede Geschichte und jedes Lied. Kibi ruft das nächste Kind auf, das dann auf sein Lieblingstier tippt. Ein laufendes Spiel oder eine Geschichte darf immer noch zu Ende gehen. Jedes Kind behält sein eigenes Alter, seine Sticker und seine Spielzeit.'));
 }
 
 const animalChoice = (p: Profile) => choice('Lieblingstier', FAVOURITES.map((id) => ({ value: id, text: named(id).name, icon: art(id) })), p.animal, (v) => (p.animal = v));
@@ -163,9 +163,16 @@ export function parents(): void {
       p.limitMin ? more : null, note('Ist die Zeit um, darf dein Kind das Spiel oder die Geschichte noch beenden. Danach schläft Kibi bis zum nächsten Tag.')),
     card('Kinder',
       kidsEditor(p), nameField(p), ageChoice(p), animalChoice(p),
-      toggle('Alle Spiele zeigen', 'Auch Spiele, die für ältere Kinder gedacht sind.', p.showAll, (v) => (p.showAll = v))),
+      toggle('Alle Spiele zeigen', 'Auch Spiele, die für ältere Kinder gedacht sind.', p.showAll, (v) => (p.showAll = v)),
+      toggle('Alle Level freigeben', 'Sonst öffnet sich ein Level erst, wenn das vorige geschafft ist.', p.allLevels, (v) => (p.allLevels = v)),
+      Object.keys(p.progress).length ? confirmButton('Level neu beginnen', () => {
+        p.progress = {};
+        save();
+        parents();
+      }) : null),
     turnsCard(),
-    card('Deine Stimme', note('Sprich Geschichten selbst ein. Kibi spielt dann deine Aufnahme statt der Gerätestimme.'), recordings),
+    card('Deine Stimme', note('Sprich Geschichten selbst ein. Kibi spielt dann deine Aufnahme statt seiner eigenen Stimme.'), recordings),
+    card('Kibis Stimme', note('Kibis Stimme ist computererzeugt (Supertonic 3 von Supertone, Lizenz OpenRAIL-M) und braucht kein Internet. Nur seltene Vornamen spricht die Stimme deines Geräts.')),
     platform === 'android' ? card('Lautstärke',
       choice('Höchstens', [40, 60, 80, 100].map((v) => ({ value: v, text: `${v} %` })), state.volumeCap, (v) => (state.volumeCap = v)),
       toggle('Lautstärketasten sperren', 'Gilt nur im Kindermodus.', state.lockVolume, (v) => (state.lockVolume = v))) : null)));

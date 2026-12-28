@@ -13,20 +13,24 @@ export interface DragOptions {
   /** Das richtige Ziel, für den Hinweis nach einer Pause. */
   goal: (item: HTMLElement) => HTMLElement | undefined;
   onPick?: (item: HTMLElement) => void;
+  /** Höchstens so viele Teile gleichzeitig zeigen. Für jedes erledigte rückt eines nach. */
+  visible?: number;
 }
 
 const SNAP = 0.35; // Ziele fangen auch 35 % außerhalb ihres Rands.
 
-export function dragAndDrop({ items, targets, onDrop, goal, onPick }: DragOptions): () => void {
+export function dragAndDrop({ items, targets, onDrop, goal, onPick, visible = Infinity }: DragOptions): () => void {
   const open = new Set(items);
   let selected: HTMLElement | null = null;
+  const waiting = items.slice(visible);
+  waiting.forEach((el) => (el.hidden = true));
   const off = new AbortController();
   const { signal } = off;
 
   const hint = () => {
     [...items, ...targets].forEach((el) => el.removeAttribute('data-next'));
     // Ohne Ziel (falsches Kleidungsstück) führt der Hinweis zum nächsten passenden Ding.
-    const next = (selected && goal(selected)) ?? items.find((i) => open.has(i) && goal(i));
+    const next = (selected && goal(selected)) ?? items.find((i) => open.has(i) && !i.hidden && goal(i));
     next?.setAttribute('data-next', '');
   };
   const select = (item: HTMLElement | null) => {
@@ -38,7 +42,12 @@ export function dragAndDrop({ items, targets, onDrop, goal, onPick }: DragOption
   const tryDrop = (item: HTMLElement, target: HTMLElement) => {
     if (onDrop(item, target)) {
       open.delete(item);
-      item.classList.add('done');
+      const next = waiting.shift();
+      if (next) {
+        item.hidden = true;
+        item.after(next); // rückt genau in die Lücke
+        next.hidden = false;
+      } else item.classList.add('done');
       sfx.good();
     } else {
       sfx.hmm();

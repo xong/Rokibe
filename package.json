@@ -1,6 +1,6 @@
 {
   "name": "rokibe",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,7 +12,8 @@
     "test": "vitest run",
     "build": "tsc --noEmit && vite build",
     "sync": "npm run build && cap sync",
-    "e2e": "node tests/e2e.mjs"
+    "e2e": "node tests/e2e.mjs",
+    "voice-lines": "node tools/voice-lines.mjs"
   },
   "dependencies": {
     "@capacitor-community/text-to-speech": "^9.0.1",

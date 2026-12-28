@@ -1,15 +1,17 @@
 import type { Activity, Category } from '../core/activity';
 import { birdSvg } from '../art/bird';
 import { background, seasonBackground, seasonOf } from '../art/scenes';
-import { acc, art } from '../art/things';
+import { art } from '../art/things';
 import { album, seasons, visibleActivities } from '../catalog';
 import { sfx } from '../core/audio';
 import { animate, h } from '../core/dom';
 import { ownStories } from '../core/recordings';
 import { hush, onSpeech, say } from '../core/speech';
+import { nextStep, STEPS } from '../core/steps';
 import { profile, save, state } from '../core/store';
 import { nextKid, startTurn, whatNext } from '../core/turns';
 import { ownActivity } from '../stories/engine';
+import { tapAnimal } from './cheers';
 import { openGate } from './gate';
 import { play } from './play';
 import { ICONS, kibi, show } from './shell';
@@ -30,7 +32,7 @@ function interrupted(): boolean {
 export function home(greet = false): void {
   const p = profile();
   if (interrupted()) return;
-  const greeting = () => void say(`Hallo${p.name ? ` ${p.name}` : ''}! Was wollen wir machen?`);
+  const greeting = () => void say(`Hallo! ${p.name ? `${p.name}! ` : ''}Was wollen wir machen?`);
   const bird = kibi(() => {
     animate(bird, 'hop');
     greeting();
@@ -73,7 +75,8 @@ async function menu(title: string, category: Category): Promise<void> {
   const pages = Math.ceil(all.length / perPage);
   const draw = () => {
     grid.replaceChildren(...all.slice(page * perPage, (page + 1) * perPage).map((a) => {
-      const b = h('button', { class: 'tile', 'data-id': a.id, 'aria-label': a.title }, h('span', { class: 'icon', html: a.icon }), h('span', { class: 'label', text: a.title }));
+      const b = h('button', { class: 'tile', 'data-id': a.id, 'aria-label': a.title }, h('span', { class: 'icon', html: a.icon }), h('span', { class: 'label', text: a.title }),
+        a.steps ? h('span', { class: `at${(profile().progress[a.id] ?? 0) >= STEPS ? ' all' : ''}`, text: String(nextStep(profile(), a.id)) }) : null);
       b.addEventListener('click', () => {
         sfx.tap();
         play(a, () => void (interrupted() || menuAt(category, title, page)));
@@ -110,10 +113,9 @@ function menuAt(category: Category, title: string, page: number): Promise<void> 
 
 /** Wechsel: Das nächste Kind tippt auf sein Lieblingstier und ist dran. */
 function handover(): void {
-  const before = profile();
   const next = nextKid(state)!;
   const name = next.name || 'das nächste Kind';
-  const text = `${before.name ? `Toll gespielt, ${before.name}! ` : ''}Jetzt ist ${name} dran. Tippe auf ${acc(next.animal)}!`;
+  const text = `Toll gespielt! ${next.name ? `Jetzt bist du dran: ${next.name}!` : 'Jetzt ist das nächste Kind dran!'} ${tapAnimal(next.animal)}`;
   const bird = kibi(() => void say(text));
   const start = h('button', { class: 'nextkid', 'aria-label': `${name} ist dran`, html: art(next.animal) });
   start.addEventListener('click', () => {

@@ -18,6 +18,12 @@ export interface Profile {
   stickers: string[];
   placed: PlacedSticker[];
   showAll: boolean;
+  /** Höchstes geschafftes Level je Spiel. */
+  progress: Record<string, number>;
+  /** Von den Eltern freigegeben: Alle Level sind wählbar. */
+  allLevels: boolean;
+  /** Farben der Ausmalbilder: je Motiv eine Farbe pro Fläche. */
+  colored: Record<string, (string | null)[]>;
 }
 
 export interface State {
@@ -36,7 +42,7 @@ export function newProfile(): Profile {
   return {
     id: Math.random().toString(36).slice(2, 10),
     name: '', age: 3, animal: 'hase', limitMin: 20, extraMin: 0,
-    usedDay: '', usedMs: 0, stickers: [], placed: [], showAll: false,
+    usedDay: '', usedMs: 0, stickers: [], placed: [], showAll: false, progress: {}, allLevels: false, colored: {},
   };
 }
 

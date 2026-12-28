@@ -1,4 +1,4 @@
-/** Alle Töne werden direkt erzeugt. So braucht die App keine Audiodateien und kein Internet. */
+/** Musik und Geräusche werden direkt erzeugt und brauchen keine Dateien. */
 
 let ctx: AudioContext | null = null;
 let out: GainNode;
@@ -154,6 +154,22 @@ export function playMelody(m: Melody, beatMs: number, voice: Voice = 'glocke', v
     at += len;
   }
   return () => bus.disconnect();
+}
+
+/** Spielt einen vertonten Satz. Liefert eine Funktion zum Stoppen, null wenn (noch) kein Ton möglich ist. */
+export async function playSpeech(data: ArrayBuffer): Promise<(() => void) | null> {
+  const ac = audio();
+  if (!ac) return null;
+  try {
+    const buffer = await ac.decodeAudioData(data);
+    const src = ac.createBufferSource();
+    src.buffer = buffer;
+    src.connect(ac.destination);
+    src.start();
+    return () => src.stop();
+  } catch {
+    return null;
+  }
 }
 
 /** Im Hintergrund verstummt alles. */

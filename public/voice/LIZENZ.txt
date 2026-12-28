@@ -1,0 +1,5 @@
+kibi.mp3 enthält ausschließlich computererzeugte Sprache.
+Erzeugt mit Supertonic 3 (Supertone Inc.), https://huggingface.co/Supertone/supertonic-3
+Modell-Lizenz: OpenRAIL-M. Beispielcode: MIT, Copyright (c) 2026 Supertone Inc.
+Die Lizenz verlangt unter anderem, computererzeugte Inhalte kenntlich zu machen.
+Der Hinweis darauf steht im Elternbereich unter "Kibis Stimme" und darf nicht entfernt werden.

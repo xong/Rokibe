@@ -3,6 +3,9 @@ import { artInner } from '../src/art/things';
 import { newProfile } from '../src/core/store';
 import { WORDS } from '../src/extras/music';
 import { awardSticker, STICKERS } from '../src/extras/places';
+import { SHEETS, sheetSvg } from '../src/art/coloring';
+import { hasClip, pieces } from '../src/core/voice';
+import { allLines } from '../src/voice/lines';
 import { FAVOURITES, STORIES } from '../src/stories/content';
 
 const DRAWN = ['kibi', 'kibi-schlaeft', 'herz'];
@@ -41,4 +44,17 @@ it('Sticker wiederholen sich nicht und enden, wenn alle da sind', () => {
 
 it('jedes Wort hat alle Sprachen', () => {
   for (const w of Object.values(WORDS)) expect(w).toHaveLength(6);
+});
+
+it('jeder Satz ist vertont', () => {
+  expect(allLines().filter((l) => !hasClip(l.text, l.lang)).map((l) => l.text)).toEqual([]);
+});
+
+it('Texte zerfallen in Sätze, Namen stehen einzeln', () => {
+  expect(pieces('Jetzt bist du dran: Xaver! Los!')).toEqual(['Jetzt bist du dran:', 'Xaver!', 'Los!']);
+});
+
+it('Ausmalbilder: jede Fläche ist einzeln färbbar', () => {
+  expect(new Set(SHEETS.map((s) => s.id)).size).toBe(SHEETS.length);
+  for (const s of SHEETS) expect(sheetSvg(s, ['#123456']).match(/data-area=/g), s.id).toHaveLength(s.areas.length);
 });
