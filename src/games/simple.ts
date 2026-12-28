@@ -48,8 +48,8 @@ const bubbles: Activity = {
     const add = (first = false) => {
       if (!ctx.alive || popped >= goal) return;
       const size = ramp(step, [26, 24, 22, 20, 18]) + rnd(8);
-      // Es schwebt immer mindestens eine passende Blase im Bild.
-      const right = mode === 'alle' || wanted() < 2 || Math.random() < 0.35;
+      // Drei passende Blasen sind immer unterwegs, damit niemand lange warten muss.
+      const right = mode === 'alle' || wanted() < 3 || Math.random() < 0.35;
       let inside: string | null = null;
       let hue = rnd(360);
       let number = 0;
@@ -63,7 +63,7 @@ const bubbles: Activity = {
       }
       const b = h('button', {
         class: `bubble${mode === 'farbe' ? ' strong' : ''}`, 'aria-label': 'Seifenblase', 'data-next': mode !== 'zahl' && right,
-        style: `--size:${size}cqmin;left:${rnd(80)}%;--time:${seconds + rnd(4)}s;--hue:${hue}${first ? `;animation-delay:-${rnd(5)}s` : ''}`,
+        style: `--size:${size}cqmin;left:${rnd(80)}%;--time:${seconds + rnd(4)}s;--hue:${hue};animation-delay:-${first ? rnd(5) : 1}s`,
         html: number ? `<span class="digit">${number}</span>` : inside ? art(inside) : '',
       });
       b.addEventListener('animationend', (e) => {

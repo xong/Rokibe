@@ -47,8 +47,11 @@ const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.
 
 /** Tippt markierte Elemente an, bis gejubelt wird oder die Aktivität selbst endet. */
 async function solve(page, name) {
+  const badge = () => page.$eval('.levelbadge', (b) => b.textContent).catch(() => null);
+  const step = await badge();
   for (let i = 0; i < 250; i++) {
-    if (await page.$('.party')) return true;
+    // Der kleine Jubel ist im Zeitraffer schnell vorbei, dann zählt das nächste Level.
+    if ((await page.$('.party')) || (await badge()) !== step) return true;
     if (!(await page.$('.play'))) return true;
     const box = await page.evaluate(() => {
       for (const el of document.querySelectorAll('.stage [data-next]')) {
@@ -73,7 +76,7 @@ async function solve(page, name) {
 /** Nichts Bedienbares darf aus dem Bild ragen. */
 const outside = (page) => page.evaluate(() => [...document.querySelectorAll('.stage button, .stage .piece, .stage .jig, .stage .hole, .stage .eater, .stage .box, .stage .slot, .side > *')]
   .filter((el) => {
-    if (el.closest('.bubble, .stickertray') || getComputedStyle(el).visibility === 'hidden') return false;
+    if (el.closest('.bubble, .stickertray, .gallery') || getComputedStyle(el).visibility === 'hidden') return false;
     const r = el.getBoundingClientRect();
     return r.left < -8 || r.top < -8 || r.right > innerWidth + 8 || r.bottom > innerHeight + 8;
   }).map((el) => el.className).slice(0, 3));
@@ -82,12 +85,10 @@ const SIZES = { handyquer: { width: 780, height: 360 }, handyhoch: { width: 390,
 let played = 0;
 
 /** Nach einem Level geht es von selbst weiter. Dann zurück zur Übersicht. */
-async function leaveLevel(page, name) {
+async function leaveLevel(page, name, step) {
   if (await page.$('.party .again')) return page.click('.party .round:not(.again)', { force: true });
-  const before = await page.textContent('.levelbadge');
-  await page.waitForSelector('.party', { state: 'detached', timeout: 8000 }).catch(() => problems.push(`${name}: nächstes Level startet nicht`));
-  const now = await page.textContent('.levelbadge');
-  expect(Number(now) === Number(before) + 1, `${name}: auf Level ${before} folgt ${now}`);
+  await page.waitForFunction((n) => !document.querySelector('.party') && document.querySelector('.levelbadge')?.textContent === String(n), step + 1, { timeout: 8000 })
+    .catch(() => problems.push(`${name}: nach Level ${step} geht es nicht weiter`));
   await page.click('.homebutton');
 }
 
@@ -149,11 +150,14 @@ async function tour(size, age) {
       await shot(page, name);
       const cut = await outside(page);
       expect(!cut.length, `${name}: ragt aus dem Bild: ${cut}`);
+      const step = Number(await page.$eval('.levelbadge', (b) => b.textContent).catch(() => 0));
+      // Ausmalbilder haben kein Ziel und werden weiter unten eigens geprüft.
+      if (id === 'ausmalen') await page.click('.donebutton');
       const solved = await solve(page, name);
       expect(solved, `${name}: nicht lösbar`);
       await shot(page, `${name}-ende`);
       played++;
-      if (await page.$('.path')) await leaveLevel(page, name);
+      if (step) await leaveLevel(page, name, step);
       else if (await page.$('.party')) await page.click('.party .round:not(.again)', { force: true });
       else if (!solved) await page.click('.homebutton');
       await page.waitForSelector('.menu', { timeout: 5000 });

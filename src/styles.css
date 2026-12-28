@@ -516,3 +516,7 @@ summary { font-weight: 700; padding: 9px 0; cursor: pointer; }
 .jumper { position: absolute; width: 17%; aspect-ratio: 1; bottom: 52%; left: calc(1.5% + var(--from) * 20.3%); animation: onward 0.9s ease-in-out 0.35s both; }
 @keyframes onward { 0% { left: calc(1.5% + var(--from) * 20.3%); bottom: 52%; } 50% { bottom: 120%; } 100% { left: calc(1.5% + var(--to) * 20.3%); bottom: 52%; } }
 .party.small { background: rgb(190 232 244 / 0.9); left: 0; }
+
+/* Viele Löcher: kleiner, damit auch schräg stehende Formen auf das Brett passen. */
+.board:has(> :nth-child(7)) .hole { width: min(20cqmin, 13cqw); height: min(20cqmin, 13cqw); }
+@container (orientation: portrait) { .board:has(> :nth-child(7)) .hole { width: 21cqmin; height: 21cqmin; } }
