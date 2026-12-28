@@ -1,3 +1,5 @@
+import { newTurns, type Turns } from './turns';
+
 /** Alle Einstellungen und Fortschritte. Sie bleiben ausschließlich auf dem Gerät. */
 
 export interface PlacedSticker { id: string; x: number; y: number }
@@ -25,6 +27,7 @@ export interface State {
   profiles: Profile[];
   volumeCap: number;
   lockVolume: boolean;
+  turns: Turns;
 }
 
 const KEY = 'rokibe';
@@ -40,14 +43,14 @@ export function newProfile(): Profile {
 function load(): State {
   const first = newProfile();
   const defaults: State = {
-    onboarded: false, kidMode: false, current: first.id, profiles: [first], volumeCap: 60, lockVolume: true,
+    onboarded: false, kidMode: false, current: first.id, profiles: [first], volumeCap: 60, lockVolume: true, turns: newTurns(),
   };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<State> | null;
     if (!saved?.profiles?.length) return defaults;
     const profiles = saved.profiles.map((p) => ({ ...newProfile(), ...p }));
     const current = profiles.some((p) => p.id === saved.current) ? saved.current! : profiles[0]!.id;
-    return { ...defaults, ...saved, profiles, current };
+    return { ...defaults, ...saved, profiles, current, turns: { ...newTurns(), ...saved.turns } };
   } catch {
     return defaults; // Speicher gesperrt oder beschädigt: Die App läuft trotzdem.
   }

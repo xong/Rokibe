@@ -3,9 +3,10 @@ import '@fontsource/baloo-2/latin-700.css';
 import './styles.css';
 import { suspendAudio, unlockAudio } from './core/audio';
 import { watchKidMode } from './core/kidMode';
-import { dayKey, isOver, PlayClock, rollDay } from './core/playTime';
+import { dayKey, PlayClock, rollDay } from './core/playTime';
 import { hush } from './core/speech';
 import { profile, save, state } from './core/store';
+import { addTurnTime, whatNext } from './core/turns';
 import { setParentScreen } from './screens/gate';
 import { home } from './screens/home';
 import { parents, welcome } from './screens/parents';
@@ -28,19 +29,19 @@ document.addEventListener('visibilitychange', () => {
 
 // Spielzeit zählen: nur sichtbar, nicht im Elternbereich und nicht auf dem Schlussbildschirm.
 const clock = new PlayClock();
-rollDay(profile(), dayKey(new Date()));
+const newDay = () => state.profiles.forEach((p) => rollDay(p, dayKey(new Date())));
+newDay();
 let ticks = 0;
 setInterval(() => {
-  const p = profile();
-  rollDay(p, dayKey(new Date()));
-  const wasOver = isOver(p);
-  const playing = !document.hidden && !document.querySelector('.parents, .goodbye, .gate, .cover-lock');
-  clock.tick(p, performance.now(), playing);
+  newDay();
+  const before = whatNext(state);
+  const playing = !document.hidden && !document.querySelector('.parents, .goodbye, .handover, .gate, .cover-lock');
+  addTurnTime(state.turns, clock.tick(profile(), performance.now(), playing));
   if (++ticks % 5 === 0) save();
-  if (wasOver || !isOver(p)) return;
+  if (!playing || before !== 'weiter' || whatNext(state) === 'weiter') return;
   save();
   if (document.querySelector('.play')) notifyTimeUp();
-  else home(); // Übersicht: hier läuft nichts mehr, also gleich Schluss
+  else home(); // Übersicht: hier läuft nichts mehr, also gleich Schluss oder Wechsel
 }, 1000);
 
 if (state.onboarded) home();

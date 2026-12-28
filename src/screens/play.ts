@@ -3,15 +3,15 @@ import { art, named } from '../art/things';
 import { sfx } from '../core/audio';
 import { h, pick } from '../core/dom';
 import { hush, onSpeech, say } from '../core/speech';
-import { isOver } from '../core/playTime';
-import { levelOf, profile, save } from '../core/store';
+import { levelOf, profile, save, state } from '../core/store';
+import { gameEnded, nextKid, whatNext } from '../core/turns';
 import { awardSticker } from '../extras/places';
 import { ICONS, kibi, show } from './shell';
 
 const HINT_AFTER = 9000;
 const CHEERS = ['Super gemacht!', 'Das war toll!', 'Du bist spitze!', 'Juhu, geschafft!'];
 
-/** Meldet der laufenden Aktivität, dass die Spielzeit vorbei ist. */
+/** Meldet der laufenden Aktivität, dass Spielzeit oder Runde vorbei sind. */
 let announceEnd: (() => void) | null = null;
 export const notifyTimeUp = (): void => announceEnd?.();
 
@@ -26,6 +26,7 @@ export function play(activity: Activity, goHome: () => void): void {
 
   let alive = true;
   let finished = false;
+  const started = performance.now();
   let spoken = '';
   let options = {};
   const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -98,6 +99,7 @@ export function play(activity: Activity, goHome: () => void): void {
 
   homeButton.addEventListener('click', () => {
     sfx.tap();
+    if (!finished) gameEnded(state.turns, false, performance.now() - started);
     end();
     goHome();
   });
@@ -113,14 +115,15 @@ export function play(activity: Activity, goHome: () => void): void {
     screen.classList.add('lastround');
     // Geschichten und Schlaflieder nicht unterbrechen, der Mond am Rand genügt.
     side.append(h('span', { class: 'moon', html: art('mond') }));
-    if (activity.category === 'spiele') void say('Du darfst noch fertig spielen. Danach ist Schluss für heute.');
+    if (activity.category === 'spiele') void say(`Du darfst noch fertig spielen. ${whatNext(state) === 'wechsel' ? `Danach ist ${nextKid(state)!.name || 'das nächste Kind'} dran.` : 'Danach ist Schluss für heute.'}`);
     if (activity.freeSeconds) later(() => ctx.finish(), activity.freeSeconds * 1000);
   };
 
   function celebrate(text: string): void {
     const sticker = awardSticker(p);
+    gameEnded(state.turns, true, 0);
     save();
-    const over = isOver(p);
+    const over = whatNext(state) !== 'weiter';
     sfx.win();
     const again = h('button', { class: 'round again', 'aria-label': 'Noch einmal', html: ICONS.again });
     const home = h('button', { class: 'round', 'aria-label': 'Zur Übersicht', html: ICONS.home });
@@ -145,12 +148,12 @@ export function play(activity: Activity, goHome: () => void): void {
       if (!over || !alive) return;
       later(() => {
         end();
-        goHome(); // zeigt den Schlussbildschirm, weil die Zeit um ist
+        goHome(); // zeigt den Schlussbildschirm oder den Wechsel
       }, 1200);
     });
   }
 
   show(screen, end);
   activity.start(ctx);
-  if (isOver(p)) announceEnd();
+  if (whatNext(state) !== 'weiter') announceEnd();
 }

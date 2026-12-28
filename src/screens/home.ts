@@ -1,14 +1,14 @@
 import type { Activity, Category } from '../core/activity';
 import { birdSvg } from '../art/bird';
 import { background, seasonBackground, seasonOf } from '../art/scenes';
-import { art } from '../art/things';
+import { acc, art } from '../art/things';
 import { album, seasons, visibleActivities } from '../catalog';
 import { sfx } from '../core/audio';
 import { animate, h } from '../core/dom';
 import { ownStories } from '../core/recordings';
 import { hush, onSpeech, say } from '../core/speech';
-import { isOver } from '../core/playTime';
-import { profile, state } from '../core/store';
+import { profile, save, state } from '../core/store';
+import { nextKid, startTurn, whatNext } from '../core/turns';
 import { ownActivity } from '../stories/engine';
 import { openGate } from './gate';
 import { play } from './play';
@@ -19,9 +19,17 @@ const speak = (bird: HTMLElement) => onSpeech((text) => (bird.dataset.mood = tex
 /** Zugang für Eltern. Im Kindermodus fehlt er, dann gilt nur die Ecken-Geste. */
 const parentButton = () => (state.kidMode ? null : openGate());
 
+/** Zeit oder Runde um? Dann erscheint der Schluss oder der Wechsel statt der Übersicht. */
+function interrupted(): boolean {
+  const next = whatNext(state);
+  if (next === 'wechsel') handover();
+  else if (next === 'schluss') goodbye();
+  return next !== 'weiter';
+}
+
 export function home(greet = false): void {
   const p = profile();
-  if (isOver(p)) return goodbye();
+  if (interrupted()) return;
   const greeting = () => void say(`Hallo${p.name ? ` ${p.name}` : ''}! Was wollen wir machen?`);
   const bird = kibi(() => {
     animate(bird, 'hop');
@@ -45,6 +53,7 @@ export function home(greet = false): void {
       pad('Musik', '<svg viewBox="0 0 100 100"><path d="M36 74 V22 L80 12 V64" stroke="#8a63cf" stroke-width="10" fill="none" stroke-linejoin="round"/><ellipse cx="25" cy="76" rx="15" ry="12" fill="#8a63cf"/><ellipse cx="69" cy="66" rx="15" ry="12" fill="#8a63cf"/></svg>', list('Musik und Bewegung', 'musik')),
       pad('Sticker', art('stern'), () => play(album, home)),
       pad('Jahreszeiten', art('blatt'), () => play(seasons, home))),
+    state.profiles.length > 1 ? h('div', { class: 'whoplays' }, h('span', { html: art(p.animal) }), p.name || null) : null,
     parentButton()), hush);
   speak(bird);
   if (greet) greeting();
@@ -67,7 +76,7 @@ async function menu(title: string, category: Category): Promise<void> {
       const b = h('button', { class: 'tile', 'data-id': a.id, 'aria-label': a.title }, h('span', { class: 'icon', html: a.icon }), h('span', { class: 'label', text: a.title }));
       b.addEventListener('click', () => {
         sfx.tap();
-        play(a, () => (isOver(profile()) ? goodbye() : void menuAt(category, title, page)));
+        play(a, () => void (interrupted() || menuAt(category, title, page)));
       });
       return b;
     }));
@@ -99,13 +108,33 @@ function menuAt(category: Category, title: string, page: number): Promise<void> 
   return menu(title, category);
 }
 
+/** Wechsel: Das nächste Kind tippt auf sein Lieblingstier und ist dran. */
+function handover(): void {
+  const before = profile();
+  const next = nextKid(state)!;
+  const name = next.name || 'das nächste Kind';
+  const text = `${before.name ? `Toll gespielt, ${before.name}! ` : ''}Jetzt ist ${name} dran. Tippe auf ${acc(next.animal)}!`;
+  const bird = kibi(() => void say(text));
+  const start = h('button', { class: 'nextkid', 'aria-label': `${name} ist dran`, html: art(next.animal) });
+  start.addEventListener('click', () => {
+    sfx.good();
+    startTurn(state, next.id);
+    save();
+    home(true);
+  });
+  show(h('div', { class: 'screen handover' }, h('div', { class: 'scenery', html: background('wiese') }),
+    h('h1', { text: `Jetzt ist ${name} dran!` }), h('div', { class: 'handrow' }, bird, start), parentButton()), hush);
+  speak(bird);
+  void say(text);
+}
+
 /** Schluss für heute: Kibi schläft. Weiter geht es nur mit den Eltern oder am nächsten Tag. */
 export function goodbye(): void {
   const bird = h('div', { class: 'kibi', 'data-mood': 'schlaeft', html: birdSvg() });
   const screen = h('div', { class: 'screen goodbye' }, h('div', { class: 'scenery', html: background('nacht') }), h('div', { class: 'sleeper' }, bird, h('span', { class: 'zzz', text: 'z z z' })),
     h('p', { text: 'Schluss für heute!' }), h('p', { class: 'small', text: 'Kibi schläft jetzt. Morgen spielen wir weiter.' }), parentButton());
   // Um Mitternacht oder nach „mehr Zeit“ geht es wieder los.
-  const check = setInterval(() => !isOver(profile()) && home(), 5000);
+  const check = setInterval(() => whatNext(state) !== 'schluss' && home(), 5000);
   show(screen, () => {
     clearInterval(check);
     hush();

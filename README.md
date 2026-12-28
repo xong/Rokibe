@@ -25,6 +25,10 @@ Im Elternbereich starten. Beenden wie in [Romevi](https://github.com/xong/Romevi
 
 Pro Kind und Tag. Ist die Zeit um, darf das laufende Spiel oder die Geschichte noch zu Ende gehen. Freies Spielen ohne eigenes Ende (Malen, Klangwiese) läuft noch 1 bis 3 Minuten. Danach schläft Kibi, auch nach einem Neustart der App.
 
+## Mehrere Kinder
+
+Jedes Kind hat eigenen Namen, Alter, Lieblingstier, Sticker und Spielzeit. Unter „Abwechselnd spielen“ wechselt die App nach jedem Spiel oder nach 3 bis 15 Minuten zum nächsten Kind. Wer keine Spielzeit mehr hat, wird übersprungen. Schluss ist erst, wenn alle fertig sind.
+
 ## Entwicklung
 
 TypeScript und Vite ohne Framework, verpackt mit Capacitor. Benötigt Node 24, für Android JDK 21 und das Android-SDK, für iOS einen Mac mit aktuellem Xcode.

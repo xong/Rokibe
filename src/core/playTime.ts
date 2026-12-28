@@ -30,11 +30,15 @@ export function grantMinutes(p: Profile, minutes: number): void {
 export class PlayClock {
   private last: number | null = null;
 
-  tick(p: Profile, now: number, playing: boolean): void {
+  /** Liefert die gezählten Millisekunden. */
+  tick(p: Profile, now: number, playing: boolean): number {
+    let counted = 0;
     if (playing && this.last !== null) {
       const delta = now - this.last;
-      if (delta > 0 && delta < 5000) p.usedMs += delta;
+      if (delta > 0 && delta < 5000) counted = delta;
     }
+    p.usedMs += counted;
     this.last = playing ? now : null;
+    return counted;
   }
 }

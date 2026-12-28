@@ -80,6 +80,13 @@ const ANIMAL_ART: Record<string, string> = {
   eule: `<path d="M22 50 C20 82 34 94 50 94 C66 94 80 82 78 50 C76 20 24 20 22 50 Z" fill="#8f6a4e"/><path d="M24 34 L20 8 L42 20 Z M76 34 L80 8 L58 20 Z" fill="#8f6a4e"/><ellipse cx="50" cy="74" rx="18" ry="18" fill="#e9d2b0"/>
     <path d="M40 66 q4 4 8 0 M52 66 q4 4 8 0 M38 75 q4 4 8 0 M50 75 q4 4 8 0 M44 84 q4 4 8 0" stroke="#b08a62" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M23 52 C14 66 18 80 28 84 C32 70 30 60 23 52 Z M77 52 C86 66 82 80 72 84 C68 70 70 60 77 52 Z" fill="#73523b"/>
     <circle cx="37" cy="42" r="15" fill="#fff3dc"/><circle cx="63" cy="42" r="15" fill="#fff3dc"/>${eyes(38, 62, 42, 8)}<path d="M45 50 h10 l-5 9 z" fill="#f5a623"/><path d="M42 94 v4 M58 94 v4" stroke="#f5a623" stroke-width="5" stroke-linecap="round"/>`,
+  esel: sitting({
+    c: '#9b9298', belly: '#e9e3e1', paws: '#5a5056',
+    behind: '<path d="M70 86 Q88 84 88 70" stroke="#9b9298" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M88 74 Q82 64 89 56 Q96 64 88 74 Z" fill="#5a5056"/>',
+    ears: '<path d="M36 22 C20 12 12 -2 20 -4 C32 -4 44 8 46 18 Z M64 22 C80 12 88 -2 80 -4 C68 -4 56 8 54 18 Z" fill="#9b9298"/><path d="M36 16 C26 9 19 1 22 0 C30 1 38 9 41 15 Z M64 16 C74 9 81 1 78 0 C70 1 62 9 59 15 Z" fill="#f4c3c0"/>',
+    face: `<ellipse cx="50" cy="51" rx="18" ry="13" fill="#e9e3e1"/>${eyes(37, 63, 34, 4.6)}<ellipse cx="43" cy="48" rx="2.2" ry="2.8" fill="#8a7f84"/><ellipse cx="57" cy="48" rx="2.2" ry="2.8" fill="#8a7f84"/><path d="M42 56 q8 6 16 0" stroke="#2a2230" stroke-width="2" fill="none" stroke-linecap="round"/>${cheeks(29, 71, 44)}`,
+    front: '<path d="M41 16 Q40 4 46 8 Q48 0 52 7 Q59 3 58 15 Q55 25 50 23 Q44 25 41 16 Z" fill="#5a5056"/>',
+  }),
   igel: `<path d="M50 14 l6 7 8 -4 2 9 9 0 -1 9 8 4 -4 8 7 6 -6 7 5 8 -8 4 1 9 -9 1 -2 8 H34 l-2 -8 -9 -1 1 -9 -8 -4 5 -8 -6 -7 7 -6 -4 -8 8 -4 -1 -9 9 0 2 -9 8 4 z" fill="#7a5638"/>
     <path d="M26 66 C24 46 36 38 50 38 C64 38 76 46 74 66 C72 86 62 92 50 92 C38 92 28 86 26 66 Z" fill="#f0d3ab"/>${eyes(40, 60, 58, 4.4)}<circle cx="50" cy="67" r="5" fill="#2a2230"/>${smile(75)}${cheeks(33, 67, 69)}<ellipse cx="38" cy="93" rx="8" ry="4.5" fill="#d9b081"/><ellipse cx="62" cy="93" rx="8" ry="4.5" fill="#d9b081"/>`,
   fisch: `<path d="M26 50 L6 30 Q12 50 6 70 Z" fill="#e8562f"/><path d="M50 24 Q62 10 70 28 Z M46 74 Q56 90 64 72 Z" fill="#e8562f"/><path d="M20 50 C32 24 72 18 92 50 C72 82 32 76 20 50 Z" fill="#ff8547"/><path d="M50 29 Q42 50 50 71 M62 27 Q53 50 62 73" stroke="#fff3e0" stroke-width="5" fill="none"/>
@@ -97,6 +104,7 @@ export const ANIMALS: Animal[] = [
   { id: 'kuh', name: 'Kuh', gender: 'f', call: 'Muuuh' },
   { id: 'hund', name: 'Hund', gender: 'm', call: 'Wau wau' },
   { id: 'katze', name: 'Katze', gender: 'f', call: 'Miau' },
+  { id: 'esel', name: 'Esel', gender: 'm', call: 'I-ah, i-ah' },
   { id: 'schaf', name: 'Schaf', gender: 'n', call: 'Määäh' },
   { id: 'schwein', name: 'Schwein', gender: 'n', call: 'Oink oink' },
   { id: 'ente', name: 'Ente', gender: 'f', call: 'Quak quak' },

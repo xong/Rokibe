@@ -3,6 +3,7 @@ import { nom, acc } from '../src/art/things';
 import { ExitGesture } from '../src/core/exitGesture';
 import { isUnlocked } from '../src/core/packs';
 import { allowedMs, dayKey, grantMinutes, isOver, PlayClock, rollDay } from '../src/core/playTime';
+import { addTurnTime, gameEnded, newTurns, nextKid, startTurn, whatNext, type Turns } from '../src/core/turns';
 import type { Profile } from '../src/core/store';
 import { makeMaze, route } from '../src/games/maze';
 
@@ -110,4 +111,46 @@ it('Kostenpflichtige Pakete sind bis zum Kauf gesperrt', () => {
 
 it('Artikel stimmen', () => {
   expect([nom('hase'), acc('hase'), acc('ball'), acc('katze'), nom('haus')]).toEqual(['der Hase', 'den Hasen', 'den Ball', 'die Katze', 'das Haus']);
+});
+
+describe('Abwechselnd spielen', () => {
+  const group = (turns: Partial<Turns>, ...kids: Partial<Profile>[]) => ({
+    current: 'a', turns: { ...newTurns(), ...turns }, profiles: ['a', 'b', 'c'].map((id, i) => kid({ id, ...kids[i] })),
+  });
+  const full = { usedMs: 20 * 60_000 };
+
+  it('geht reihum', () => {
+    const g = group({ mode: 'spiel' });
+    const order = [];
+    for (let i = 0; i < 4; i++) {
+      gameEnded(g.turns, true, 0);
+      expect(whatNext(g)).toBe('wechsel');
+      startTurn(g, nextKid(g)!.id);
+      expect(whatNext(g)).toBe('weiter');
+      order.push(g.current);
+    }
+    expect(order).toEqual(['b', 'c', 'a', 'b']);
+  });
+  it('überspringt Kinder ohne Restzeit und solche, die nicht mitmachen', () => {
+    expect(nextKid(group({ mode: 'spiel' }, {}, full))!.id).toBe('c');
+    expect(nextKid(group({ mode: 'spiel', skip: ['b', 'c'] }))).toBeNull();
+  });
+  it('wechselt nach Zeit, kurzes Hineinschauen zählt nicht als Spiel', () => {
+    const g = group({ mode: 5 });
+    addTurnTime(g.turns, 299_999);
+    expect(whatNext(g)).toBe('weiter');
+    addTurnTime(g.turns, 1);
+    expect(whatNext(g)).toBe('wechsel');
+    const s = group({ mode: 'spiel' });
+    gameEnded(s.turns, false, 5000);
+    expect(whatNext(s)).toBe('weiter');
+  });
+  it('Zeit um: das nächste Kind kommt dran, Schluss erst wenn alle fertig sind', () => {
+    expect(whatNext(group({ mode: 'spiel' }, full))).toBe('wechsel');
+    expect(whatNext(group({ mode: 'spiel' }, full, full, full))).toBe('schluss');
+    expect(whatNext(group({}, full))).toBe('schluss');
+  });
+  it('allein mit Restzeit geht es einfach weiter', () => {
+    expect(whatNext(group({ mode: 'spiel', due: true }, {}, full, full))).toBe('weiter');
+  });
 });

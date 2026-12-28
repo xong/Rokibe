@@ -7,6 +7,7 @@ import { allowedMs, grantMinutes } from '../core/playTime';
 import { deleteOwn, deletePage, loadPage, ownStories, pageKey, pageKeys, playBlob, record, saveOwn, savePage } from '../core/recordings';
 import { newProfile, profile, save, state, type Profile } from '../core/store';
 import { FAVOURITES, STORIES } from '../stories/content';
+import { newTurns, startTurn, type Turns } from '../core/turns';
 import { home } from './home';
 import { ICONS, show } from './shell';
 
@@ -33,16 +34,63 @@ function toggle(label: string, hint: string, value: boolean, change: (v: boolean
     change(input.checked);
     save();
   });
-  return h('label', { class: 'toggle' }, input, h('span', {}, label, h('small', { text: hint })));
+  return h('label', { class: 'toggle' }, input, h('span', {}, label, hint ? h('small', { text: hint }) : null));
 }
 
 function nameField(p: Profile): HTMLElement {
   const input = h('input', { type: 'text', value: p.name, maxlength: 20, placeholder: 'Vorname', autocomplete: 'off' }) as HTMLInputElement;
   input.addEventListener('input', () => {
     p.name = input.value.trim();
+    const chip = document.querySelector('.kids .chip.on');
+    if (chip) chip.textContent = p.name || 'Ohne Namen';
     save();
   });
   return h('label', { class: 'field' }, h('span', { text: 'Name' }), input);
+}
+
+const label = (p: Profile) => p.name || 'Ohne Namen';
+
+/** Auswahl, Hinzufügen und Entfernen von Kindern. */
+function kidsEditor(p: Profile): HTMLElement {
+  const many = state.profiles.length > 1;
+  return h('div', { class: 'kids' },
+    many ? choice('Wer spielt?', state.profiles.map((x) => ({ value: x.id, text: label(x) })), state.current, (v) => startTurn(state, v)) : null,
+    h('div', { class: 'buttons' },
+      h('button', { class: 'secondary', text: '+ Weiteres Kind', click: () => {
+        const n = { ...newProfile(), limitMin: p.limitMin };
+        state.profiles.push(n);
+        startTurn(state, n.id);
+        save();
+        parents();
+        document.querySelector<HTMLInputElement>('.field input')?.focus();
+      } }),
+      many ? confirmButton(`${label(p)} entfernen`, () => {
+        state.profiles = state.profiles.filter((x) => x.id !== p.id);
+        state.turns.skip = state.turns.skip.filter((id) => id !== p.id);
+        if (state.profiles.length < 2) state.turns = newTurns();
+        startTurn(state, state.profiles[0]!.id);
+        save();
+        parents();
+      }) : null));
+}
+
+const TURN_MODES: { value: Turns['mode']; text: string }[] = [
+  { value: 'aus', text: 'Aus' }, { value: 'spiel', text: 'Nach jedem Spiel' },
+  ...[3, 5, 10, 15].map((n) => ({ value: n, text: `Alle ${n} Min.` })),
+];
+
+function turnsCard(): HTMLElement {
+  const { turns } = state;
+  if (state.profiles.length < 2) return card('Abwechselnd spielen', note('Lege mindestens zwei Kinder an, dann können sie sich beim Spielen abwechseln.'));
+  const on = turns.mode !== 'aus';
+  return card('Abwechselnd spielen',
+    choice('Wechsel', TURN_MODES, turns.mode, (v) => {
+      turns.mode = v;
+      startTurn(state, state.current);
+    }),
+    on && state.profiles.length > 2 ? h('div', { class: 'choice' }, h('span', { class: 'choicelabel', text: 'Wer macht mit?' }),
+      ...state.profiles.map((x) => toggle(label(x), '', !turns.skip.includes(x.id), (v) => (turns.skip = v ? turns.skip.filter((id) => id !== x.id) : [...turns.skip, x.id])))) : null,
+    note('Kibi ruft das nächste Kind auf, das dann auf sein Lieblingstier tippt. Ein laufendes Spiel oder eine Geschichte darf immer noch zu Ende gehen. Jedes Kind behält sein eigenes Alter, seine Sticker und seine Spielzeit.'));
 }
 
 const animalChoice = (p: Profile) => choice('Lieblingstier', FAVOURITES.map((id) => ({ value: id, text: named(id).name, icon: art(id) })), p.animal, (v) => (p.animal = v));
@@ -78,8 +126,9 @@ export function welcome(): void {
   const p = profile();
   show(h('div', { class: 'screen parents' }, h('div', { class: 'plist' },
     h('header', {}, h('h1', { text: 'Willkommen bei Rokibe' }), note('Richte die App kurz für dein Kind ein. Alles bleibt auf diesem Gerät.')),
-    card('Dein Kind', nameField(p), ageChoice(p), animalChoice(p)),
-    card('Spielzeit', limitChoice(p), note('Ist die Zeit um, darf dein Kind das Spiel oder die Geschichte noch beenden. Danach schläft Kibi.')),
+    card(state.profiles.length > 1 ? 'Deine Kinder' : 'Dein Kind', kidsEditor(p), nameField(p), ageChoice(p), animalChoice(p)),
+    state.profiles.length > 1 ? turnsCard() : null,
+    card(state.profiles.length > 1 ? `Spielzeit für ${label(p)}` : 'Spielzeit', limitChoice(p), note('Ist die Zeit um, darf dein Kind das Spiel oder die Geschichte noch beenden. Danach schläft Kibi.')),
     card('Kindermodus', lockHelp(), exitSteps(), startButton(),
       h('button', { class: 'secondary', text: 'Erst ohne Kindermodus ansehen', click: () => {
         state.onboarded = true;
@@ -109,27 +158,13 @@ export function parents(): void {
   show(h('div', { class: 'screen parents' }, h('div', { class: 'plist' },
     h('header', { class: 'pheader' }, h('h1', { text: 'Elternbereich' }), close),
     card('Kindermodus', lockHelp(), exitSteps(), startButton()),
-    card('Spielzeit', limitChoice(p),
+    card(state.profiles.length > 1 ? `Spielzeit für ${label(p)}` : 'Spielzeit', limitChoice(p),
       h('p', { text: allowed === Infinity ? `Heute gespielt: ${used} Minuten` : `Heute gespielt: ${used} von ${Math.round(allowed / 60_000)} Minuten` }),
       p.limitMin ? more : null, note('Ist die Zeit um, darf dein Kind das Spiel oder die Geschichte noch beenden. Danach schläft Kibi bis zum nächsten Tag.')),
     card('Kinder',
-      state.profiles.length > 1 ? choice('Wer spielt?', state.profiles.map((x) => ({ value: x.id, text: x.name || 'Ohne Namen' })), state.current, (v) => (state.current = v)) : null,
-      nameField(p), ageChoice(p), animalChoice(p),
-      toggle('Alle Spiele zeigen', 'Auch Spiele, die für ältere Kinder gedacht sind.', p.showAll, (v) => (p.showAll = v)),
-      h('div', { class: 'buttons' },
-        h('button', { class: 'secondary', text: 'Weiteres Kind', click: () => {
-          const n = newProfile();
-          state.profiles.push(n);
-          state.current = n.id;
-          save();
-          parents();
-        } }),
-        state.profiles.length > 1 ? confirmButton('Dieses Kind entfernen', () => {
-          state.profiles = state.profiles.filter((x) => x.id !== p.id);
-          state.current = state.profiles[0]!.id;
-          save();
-          parents();
-        }) : null)),
+      kidsEditor(p), nameField(p), ageChoice(p), animalChoice(p),
+      toggle('Alle Spiele zeigen', 'Auch Spiele, die für ältere Kinder gedacht sind.', p.showAll, (v) => (p.showAll = v))),
+    turnsCard(),
     card('Deine Stimme', note('Sprich Geschichten selbst ein. Kibi spielt dann deine Aufnahme statt der Gerätestimme.'), recordings),
     platform === 'android' ? card('Lautstärke',
       choice('Höchstens', [40, 60, 80, 100].map((v) => ({ value: v, text: `${v} %` })), state.volumeCap, (v) => (state.volumeCap = v)),

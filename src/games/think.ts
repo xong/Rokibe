@@ -73,7 +73,7 @@ const memory: Activity = {
   id: 'memory', title: 'Memory', category: 'spiele', pack: 'basis', minLevel: 2,
   icon: `<svg viewBox="0 0 100 100"><rect x="6" y="20" width="46" height="62" rx="9" fill="#118fbe" transform="rotate(-8 29 51)"/><rect x="46" y="18" width="48" height="64" rx="9" fill="#fff" stroke="#118fbe" stroke-width="4" transform="rotate(7 70 50)"/><g transform="translate(51 31) scale(.38)">${art('stern')}</g></svg>`,
   start(ctx) {
-    const keys = sample(['kuh', 'hund', 'katze', 'ente', 'fuchs', 'frosch', 'eule', 'igel', 'maus', 'biene', 'apfel', 'auto', 'sonne', 'haus', 'blume', 'pilz'], [2, 3, 6][ctx.level - 1]!);
+    const keys = sample(['kuh', 'hund', 'katze', 'ente', 'fuchs', 'frosch', 'eule', 'igel', 'maus', 'biene', 'esel', 'apfel', 'auto', 'sonne', 'haus', 'blume', 'pilz'], [2, 3, 6][ctx.level - 1]!);
     void ctx.say('Finde immer zwei gleiche Bilder!');
     memoryGame(ctx, keys, (k) => art(k), () => {}, (k) => `Zweimal ${named(k).name}!`, 1300);
   },
@@ -103,7 +103,7 @@ const seek: Activity = {
   id: 'wimmelbild', title: 'Wimmelbild', category: 'spiele', pack: 'entdecker', minLevel: 2,
   icon: `<svg viewBox="0 0 100 100"><circle cx="42" cy="42" r="30" fill="#dff3fb" stroke="#0b78a6" stroke-width="8"/><g transform="translate(22 22) scale(.4)">${art('schmetterling')}</g><path d="M65 65 L90 90" stroke="#8a5a2f" stroke-width="13" stroke-linecap="round"/></svg>`,
   start(ctx) {
-    const pool = ['hund', 'katze', 'hase', 'ente', 'maus', 'igel', 'frosch', 'schnecke', 'ball', 'auto', 'apfel', 'buch', 'schuh', 'hut', 'karotte', 'pilz', 'schirm', 'schluessel', 'schmetterling', 'tasse', 'teddy', 'stern', 'blume', 'boot'];
+    const pool = ['esel', 'hund', 'katze', 'hase', 'ente', 'maus', 'igel', 'frosch', 'schnecke', 'ball', 'auto', 'apfel', 'buch', 'schuh', 'hut', 'karotte', 'pilz', 'schirm', 'schluessel', 'schmetterling', 'tasse', 'teddy', 'stern', 'blume', 'boot'];
     const count = [8, 14, 20][ctx.level - 1]!;
     const things = sample(pool, count);
     const wanted = sample(things, [3, 4, 6][ctx.level - 1]!);

@@ -434,3 +434,13 @@ summary { font-weight: 700; padding: 9px 0; cursor: pointer; }
 @container (orientation: portrait) {
   .row:has(> :nth-child(5)) > :is(.piece:not(.small), .eater) { width: 22cqmin; height: 22cqmin; min-width: 0; }
 }
+
+/* Mehrere Kinder */
+.kids { display: grid; gap: 14px; }
+.whoplays { position: absolute; left: calc(12px + var(--safe-l)); top: calc(12px + var(--safe-t)); display: flex; align-items: center; gap: 8px; background: rgb(255 250 240 / 0.85); border-radius: 99px; padding: 5px 18px 5px 7px; font-weight: 700; font-size: clamp(16px, 3.600vmin, 26px); }
+.whoplays span { width: clamp(38px, 8vmin, 60px); aspect-ratio: 1; }
+.handover { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vmin; text-align: center; }
+.handover h1 { position: relative; background: var(--paper); border-radius: 99px; padding: 0.25em 0.9em; font-size: clamp(24px, 7vmin, 56px); }
+.handrow { position: relative; display: flex; align-items: end; gap: 5vmin; }
+.handover .kibi { width: 34vmin; height: 34vmin; }
+.nextkid { width: 46vmin; height: 46vmin; padding: 4vmin; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 1.500vmin var(--orange); animation: hop 1.8s ease-in-out infinite; }

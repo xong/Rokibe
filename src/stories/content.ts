@@ -160,5 +160,5 @@ const potty: Story = {
 export const STORIES: Story[] = [flight, wakeBear, outing, goodNight, personal, kita, dentist, sharing, potty];
 
 /** Tiere, die Eltern als Lieblingstier wählen können. */
-export const FAVOURITES = ['hase', 'hund', 'katze', 'baer', 'fuchs', 'kuh', 'schaf', 'schwein', 'ente', 'maus', 'frosch', 'igel', 'eule'];
+export const FAVOURITES = ['hase', 'hund', 'katze', 'baer', 'fuchs', 'esel', 'kuh', 'schaf', 'schwein', 'ente', 'maus', 'frosch', 'igel', 'eule'];
 export const favouriteLabel = (id: string): string => acc(id).split(' ').slice(1).join(' ');

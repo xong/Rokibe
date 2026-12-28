@@ -163,6 +163,37 @@ await Promise.all(tours.map(([size, age]) => tour(size, age).catch((e) => proble
   await page.context().close();
 }
 
+// Mehrere Kinder: beim ersten Start anlegen, dann abwechselnd spielen.
+{
+  const page = await open(SIZES.tablet, null);
+  await page.fill('.field input', 'Mika');
+  await page.click('text=+ Weiteres Kind');
+  await page.fill('.field input', 'Lena');
+  await page.click('.chip[aria-label="Esel"]');
+  await page.click('.chip:text-is("Nach jedem Spiel")');
+  await page.click('.kids .chip:text-is("Mika")');
+  if (SHOTS) {
+    await page.setViewportSize({ width: 820, height: 1500 });
+    await shot(page, 'kinder-1-anlegen');
+    await page.setViewportSize(SIZES.tablet);
+  }
+  await page.click('text=Erst ohne Kindermodus ansehen');
+  for (const [now, next] of [['Mika', 'Lena'], ['Lena', 'Mika']]) {
+    expect((await page.textContent('.whoplays')).trim() === now, `Wechsel: ${now} sollte dran sein`);
+    await shot(page, `kinder-2-${now}`);
+    await page.click('.pad[aria-label="Spiele"]');
+    await page.click('.tile[data-id="formen"]');
+    await solve(page, 'wechsel');
+    expect(!(await page.$('.party .again')), 'Wechsel: „Noch einmal“ wird angeboten');
+    await page.waitForSelector('.handover', { timeout: 8000 });
+    await shot(page, `kinder-3-${next}`);
+    expect((await page.textContent('.handover h1')).includes(next), `Wechsel: ${next} wird nicht aufgerufen`);
+    await page.click('.nextkid', { force: true });
+    await page.waitForSelector('.home');
+  }
+  await page.context().close();
+}
+
 // Kindermodus: kein Elternknopf, heraus nur mit beiden Diagonalen.
 {
   const page = await open({ width: 390, height: 780 }, stateOf({}, { kidMode: true }), { fast: false, touch: true });
