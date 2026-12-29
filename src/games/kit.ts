@@ -152,7 +152,7 @@ export function decorate(ctx: Ctx, { dish, toppings, aside, inside, wish, guides
     const used = new Map<string, number>();
     const free = guides?.map((g) => ({ ...g, el: bit(toppings.find((t) => t.id === g.id)!, g.at, 'ghost'), full: false }));
     if (free) bits.append(...free.map((g) => g.el));
-    const field = h('div', { class: 'field' });
+    const field = h('div', { class: 'tapfield' });
     dish.append(bits, field);
     let chosen: Topping | null = null;
     let total = 0;
@@ -281,7 +281,7 @@ export async function bake(ctx: Ctx, dish: HTMLElement): Promise<void> {
 export async function feast(ctx: Ctx, guest: string, dish: HTMLElement, bites: number, bite: (n: number) => void): Promise<void> {
   const eater = h('div', { class: 'diner', html: art(guest) });
   dish.classList.remove('nope');
-  dish.append(h('button', { class: 'field', 'aria-label': 'Aufessen', 'data-next': true }));
+  dish.append(h('button', { class: 'tapfield', 'aria-label': 'Aufessen', 'data-next': true }));
   ctx.stage.replaceChildren(h('div', { class: 'split kitchen' }, dish, eater));
   void ctx.say('Guten Appetit! Tippe und iss alles auf!');
   await new Promise<void>((resolve) => {

@@ -185,7 +185,7 @@ const torte: Activity = {
 /** Kerzen aufstecken, zählen, singen lassen und auspusten. */
 async function candles(ctx: Ctx, dish: HTMLElement, aside: HTMLElement, [x, y, w]: Tier, guest: string, age: number): Promise<void> {
   aside.replaceChildren(h('div', { class: 'order' }, h('span', { class: 'guest', html: art(guest) }), h('b', { class: 'number', text: String(age) })));
-  const field = h('button', { class: 'field', 'aria-label': 'Kerze aufstecken', 'data-next': true });
+  const field = h('button', { class: 'tapfield', 'aria-label': 'Kerze aufstecken', 'data-next': true });
   const row = h('div', { class: 'candles', style: `left:${x}%;width:${w}%;bottom:${100 - y - 1}%` });
   dish.append(row, field);
   const colors = Object.values(COLORS);
