@@ -1,6 +1,6 @@
 /**
  * Spielt jede Aktivität einmal im echten Browser durch, im Hoch- und Querformat.
- * Der Roboter tippt immer auf das, was die App selbst als nächsten Schritt markiert ([data-next]).
+ * Der Roboter macht immer den Handgriff, den auch Kibis Zeigehand vormacht ([data-next] und wayOf).
  * Aufruf: npm run build && npm run e2e   (benötigt Playwright; SHOTS=ordner speichert Bilder)
  */
 import { createRequire } from 'node:module';
@@ -57,13 +57,22 @@ async function solve(page, name) {
       for (const el of document.querySelectorAll('.stage [data-next]')) {
         const r = el.getBoundingClientRect();
         const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
-        if (r.width && x > 0 && y > 0 && x < innerWidth && y < innerHeight) return { x, y, w: r.width, h: r.height };
+        if (!(r.width && x > 0 && y > 0 && x < innerWidth && y < innerHeight)) continue;
+        const { kind, start, way } = window.wayOf(el);
+        const s = start.getBoundingClientRect();
+        return { kind, way, w: s.width, h: s.height };
       }
       return null;
     });
     if (box) {
-      if (Math.min(box.w, box.h) < 40) problems.push(`${name}: Tippfläche nur ${Math.round(box.w)}×${Math.round(box.h)}`);
-      await page.mouse.click(box.x, box.y);
+      if (box.kind !== 'trace' && Math.min(box.w, box.h) < 40) problems.push(`${name}: Tippfläche nur ${Math.round(box.w)}×${Math.round(box.h)}`);
+      if (box.kind === 'tap') await page.mouse.click(...box.way[0]);
+      else {
+        await page.mouse.move(...box.way[0]);
+        await page.mouse.down();
+        for (const p of box.way.slice(1)) await page.mouse.move(...p, { steps: 5 });
+        await page.mouse.up();
+      }
     } else {
       const done = await page.$('.donebutton');
       if (done && i > 3) await done.click();

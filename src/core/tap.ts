@@ -3,6 +3,8 @@
  * auf dem Bildschirm liegt. Kleine Kinder rutschen beim Tippen und halten das Gerät mit dem Daumen auf dem Bild.
  * Bleibt der Klick deshalb aus, wird er hier nachgeholt.
  */
+import { showMe } from './coach';
+
 const LATE = 60; // so lange darf der echte Klick auf sich warten lassen
 
 export function forgivingTaps(): void {
@@ -25,11 +27,11 @@ export function forgivingTaps(): void {
     const b = pressed.get(e.pointerId);
     pressed.delete(e.pointerId);
     if (!b) return;
-    // Im Spiel zählt auch Schieben als Antippen: Der Apfel darf in den Korb gezogen werden.
     const r = b.getBoundingClientRect();
     const [mx, my] = [r.width * 0.3, r.height * 0.3];
     const near = e.clientX > r.left - mx && e.clientX < r.right + mx && e.clientY > r.top - my && e.clientY < r.bottom + my;
-    if (!near && !b.closest('.stage')) return;
+    // Weit weggeschoben ist kein Tippen. Dann zeigt Kibi, wie es gemeint ist.
+    if (!near) return void (b.isConnected && showMe(b));
     const since = Date.now();
     setTimeout(() => {
       if (!b.isConnected || (clicked.get(b) ?? 0) >= since) return;

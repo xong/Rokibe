@@ -69,7 +69,7 @@ const shapes: Activity = {
       const holes = which.map((i) => h('div', { class: 'hole sized', 'data-id': i, style: scale(i), html: shape(id, '#d9b98d') }));
       const items = shuffle(which).map((i) => h('div', { class: 'piece sized', 'data-id': i, style: scale(i), html: shape(id) }));
       ctx.stage.append(h('div', { class: 'split' }, h('div', { class: 'row board' }, ...holes), h('div', { class: 'row tray' }, ...items)));
-      void ctx.say('Klein, mittel oder groß? Welche passt wohin?');
+      void ctx.say('Klein, mittel oder groß? Schieb jede Form in ihr Loch!');
       return sortGame(ctx, { items, targets: holes, onRight: (item, hole, last) => {
         hole.innerHTML = shape(id);
         hole.classList.add('filled');
@@ -82,7 +82,7 @@ const shapes: Activity = {
     const holes = shuffle(ids).map((id) => h('div', { class: 'hole', 'data-id': id, style: mode === 'gedreht' ? `rotate:${pick([-35, -20, 20, 35])}deg` : undefined, html: shape(id, '#d9b98d') }));
     const items = shuffle(ids).map((id) => h('div', { class: 'piece', 'data-id': id, html: shape(id, plain) }));
     ctx.stage.append(h('div', { class: 'split' }, h('div', { class: 'row board' }, ...holes), h('div', { class: 'row tray' }, ...items)));
-    void ctx.say('Welche Form passt in welches Loch?');
+    void ctx.say('Schieb jede Form in ihr Loch!');
     sortGame(ctx, { items, targets: holes, onRight: (item, hole, last) => {
       hole.innerHTML = shape(item.dataset.id!, plain);
       hole.classList.add('filled');
@@ -117,7 +117,7 @@ const feeding: Activity = {
       hungry ? h('div', { class: 'plate' }, ...Array.from({ length: wish[i]! }, () => h('span', { html: art(f) }))) : null)));
     const foods = shuffle(pairs.flatMap(([, f], i) => Array.from({ length: wish[i]! }, () => h('div', { class: 'piece', 'data-id': f, html: art(f) }))));
     ctx.stage.append(h('div', { class: 'col' }, h('div', { class: `row eaters${hungry ? ' plates' : ''}` }, ...animals), h('div', { class: 'row tray' }, ...foods)));
-    void ctx.say(hungry ? 'Die Tiere haben großen Hunger. Gib jedem so viel, wie es möchte!' : 'Die Tiere haben Hunger. Was frisst wer?');
+    void ctx.say(hungry ? 'Die Tiere haben großen Hunger. Gib jedem so viel, wie es möchte!' : 'Die Tiere haben Hunger. Schieb jedem sein Futter hin!');
     sortGame(ctx, { items: foods, targets: animals, visible: 6, onRight: (item, target, last) => {
       const food = item.dataset.id!;
       const animal = target.dataset.animal!;
@@ -163,7 +163,7 @@ const tidy: Activity = {
         kind ? h('span', { class: 'label', html: art(kind, tint ? COLORS[tint] : '#9aa1ab') }) : null);
     });
     ctx.stage.append(h('div', { class: 'col' }, h('div', { class: 'row tray' }, ...items), h('div', { class: 'row boxes' }, ...boxes)));
-    void ctx.say(mode === 'farbe' ? 'Räum auf! Jede Farbe hat ihre Kiste.' : mode === 'art' ? 'Was gehört in welche Kiste?' : 'Schau genau! Farbe und Ding müssen passen.');
+    void ctx.say(mode === 'farbe' ? 'Räum auf! Schieb jede Farbe in ihre Kiste!' : mode === 'art' ? 'Räum auf! Schieb alles in die richtige Kiste!' : 'Schau genau! Farbe und Ding müssen passen.');
     sortGame(ctx, { items, targets: boxes, visible: 8, onRight: (item, box, last) => {
       const inside = box.querySelector('.inside')!;
       inside.append(h('span', { html: item.innerHTML }));
@@ -217,7 +217,7 @@ export const THEMES: Theme[] = [
   { text: 'Tatütata, die Feuerwehr!', bg: '#f6cfc4', deco: 'auto', wear: ['feuerwehrhelm', 'feuerwehrjacke', 'gummistiefel'], done: 'Fertig, der Einsatz kann losgehen!' },
 ];
 export const DRESS_LINES = {
-  start: (t: Theme) => `${t.text} Was ziehen wir an?`,
+  start: (t: Theme) => `${t.text} Was ziehen wir an? Schieb es auf das Kind!`,
   wrong: (id: string) => `${cap(CLOTHES[id]!.name)}? Das passt heute nicht.`,
   right: (id: string) => `${cap(CLOTHES[id]!.name)}!`,
 };
@@ -303,7 +303,7 @@ const puzzle: Activity = {
     // Das blasse Vorbild wird mit den Leveln immer schwächer.
     const board = h('div', { class: 'puzzle', style: `--ghost:${ramp(step, [0.3, 0.26, 0.22, 0.18, 0.14, 0.1])}` }, ...slots);
     ctx.stage.append(h('div', { class: 'split', style: `--cols:${cols};--rows:${rows}` }, board, h('div', { class: 'row tray' }, ...items)));
-    void ctx.say('Setz das Bild zusammen!');
+    void ctx.say('Schieb die Teile an ihren Platz!');
     sortGame(ctx, { items, targets: slots, visible: 6, onRight: (_, slot, last) => {
       slot.classList.add('filled');
       if (!last) return '';
@@ -346,7 +346,7 @@ const shadows: Activity = {
     const targets = shuffle(ids).map((id) => h('div', { class: 'eater shadow', 'data-id': id, style: mode === 'gedreht' ? `rotate:${pick([-90, -50, 50, 90, 180])}deg` : undefined, html: art(id) }));
     const items = shuffle(ids).map((id) => h('div', { class: 'piece', 'data-id': id, html: art(id) }));
     ctx.stage.append(h('div', { class: 'col' }, h('div', { class: 'row eaters' }, ...targets), h('div', { class: 'row tray' }, ...items)));
-    void ctx.say('Zu wem gehört welcher Schatten?');
+    void ctx.say('Schieb jedes Bild auf seinen Schatten!');
     sortGame(ctx, { items, targets, onRight: (item, target, last) => {
       target.classList.remove('shadow');
       target.style.rotate = '0deg';

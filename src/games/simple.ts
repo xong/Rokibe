@@ -2,7 +2,9 @@ import type { Activity, Ctx } from '../core/activity';
 import { ANIMALS } from '../art/animals';
 import { art, cap, COLORS, heap, nom, TINT_IDS, type Tint } from '../art/things';
 import { freq, sfx, tone } from '../core/audio';
+import { progress } from '../core/coach';
 import { animate, h, pick, rnd, sample, shuffle } from '../core/dom';
+import { dragAndDrop } from '../core/drag';
 import { ramp, variant } from '../core/steps';
 import { NUMBERS } from './numbers';
 
@@ -81,6 +83,7 @@ const bubbles: Activity = {
         b.removeAttribute('data-next');
         sfx.pop();
         popped++;
+        progress(ctx.stage);
         if (number) void ctx.say(`${cap(NUMBERS[number]!)}!`);
         mark();
         ctx.later(() => b.remove(), 250);
@@ -359,23 +362,14 @@ const meadow: Activity = {
       actions.set(el, () => tone(f, 0.5, voice, voice === 'trommel' ? 0.8 : 0.35));
       return el;
     });
-    // Auch Wischen über die Wiese macht Musik, mit mehreren Fingern gleichzeitig.
-    const under = new Map<number, Element | null>();
     const touch = (e: PointerEvent) => {
-      const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('.flower') ?? null;
-      if (el === under.get(e.pointerId)) return;
-      under.set(e.pointerId, el);
+      const el = (e.target as Element).closest('.flower');
       if (!el) return;
       actions.get(el)?.();
       animate(el, 'hop');
     };
     const field = h('div', { class: 'meadow' }, h('div', { class: 'row tight' }, ...flowers), h('div', { class: 'row' }, ...drums));
-    field.addEventListener('pointerdown', (e) => {
-      field.setPointerCapture(e.pointerId);
-      touch(e);
-    });
-    field.addEventListener('pointermove', (e) => under.has(e.pointerId) && touch(e));
-    for (const type of ['pointerup', 'pointercancel'] as const) field.addEventListener(type, (e) => under.delete(e.pointerId));
+    field.addEventListener('pointerdown', touch);
     ctx.stage.append(field);
     void ctx.say('Hier macht alles Musik. Tippe auf die Blumen!');
   },
@@ -416,22 +410,23 @@ const counting: Activity = {
       const total = Math.min(10, goal + ramp(step, [0, 1, 2, 3]));
       let picked = 0;
       const basket = h('div', { class: 'basket' });
-      const apples = sample(SPOTS, total).map(([x, y]) => {
-        const a = h('button', { class: 'apple', 'aria-label': 'Apfel', 'data-next': true, style: `left:${x}%;top:${y}%`, html: art('apfel') });
-        a.addEventListener('click', async () => {
-          if (picked >= goal || a.classList.contains('gone')) return;
-          a.classList.add('gone');
-          a.removeAttribute('data-next');
+      const apples = sample(SPOTS, total).map(([x, y]) => h('div', { class: 'apple', 'aria-label': 'Apfel', style: `left:${x}%;top:${y}%`, html: art('apfel') }));
+      const stop = dragAndDrop({
+        items: apples, targets: [basket],
+        goal: () => (picked < goal ? basket : undefined),
+        onDrop() {
           basket.append(h('span', { html: art('apfel') }));
           picked++;
           tone(freq(SCALE[picked - 1]!), 0.3);
-          if (picked < goal) return void ctx.say(`${cap(NUMBERS[picked]!)}!`);
-          apples.forEach((el) => el.removeAttribute('data-next'));
-          await ctx.say(`${cap(NUMBERS[picked]!)}! ${COUNT_LINES.these(goal, 'apfel')} ${praise()}`);
-          if (ctx.alive) orchard(round + 1);
-        });
-        return a;
+          if (picked < goal) void ctx.say(`${cap(NUMBERS[picked]!)}!`);
+          else {
+            stop();
+            void ctx.say(`${cap(NUMBERS[picked]!)}! ${COUNT_LINES.these(goal, 'apfel')} ${praise()}`).then(() => ctx.alive && orchard(round + 1));
+          }
+          return true;
+        },
       });
+      ctx.cleanup(stop);
       ctx.stage.replaceChildren(h('div', { class: 'split' },
         h('div', { class: 'appletree', html: art('baum') }, ...apples),
         h('div', { class: 'col' }, h('div', { class: 'number', text: String(goal) }), basket)));

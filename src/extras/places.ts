@@ -3,7 +3,9 @@ import { ANIMALS } from '../art/animals';
 import { background, seasonBackground, seasonOf, type Season } from '../art/scenes';
 import { art, THINGS } from '../art/things';
 import { sfx } from '../core/audio';
+import { aim } from '../core/coach';
 import { animate, h } from '../core/dom';
+import { carry } from '../games/kit';
 import { save, type Profile } from '../core/store';
 import { introduce } from './music';
 
@@ -60,16 +62,17 @@ export const album: Activity = {
       const free = profile.stickers.filter((id) => !profile.placed.some((p) => p.id === id));
       tray.replaceChildren(...free.map((id) => {
         const b = h('button', { class: 'sticker', 'aria-label': id, html: art(id) });
-        // Antippen klebt den Sticker in die Mitte, von dort lässt er sich schieben.
-        b.addEventListener('click', () => {
-          const s = { id, x: 25 + Math.random() * 50, y: 35 + Math.random() * 40 };
+        // Nach oben aufs Bild ziehen. Seitwärts wischen blättert weiter durch die Sticker.
+        carry(b, { to: () => scene, drop(e) {
+          const s = { id, ...position(e) };
           profile.placed.push(s);
           save();
           put(s);
           sfx.pop();
           introduce(ctx, id);
           fill();
-        });
+        } });
+        aim(b, () => ({ kind: 'drag', from: b, to: [scene] }));
         return b;
       }));
       tray.append(h('span', { class: 'tally', text: `${profile.stickers.length} von ${STICKERS.length}` }));
@@ -77,7 +80,7 @@ export const album: Activity = {
     profile.placed.forEach(put);
     fill();
     ctx.stage.append(h('div', { class: 'album' }, scene, tray));
-    void ctx.say(profile.stickers.length ? 'Tippe auf einen Sticker und schieb ihn, wohin du magst!' : 'Hier sammelst du Sticker. Spiel etwas, dann bekommst du einen!');
+    void ctx.say(profile.stickers.length ? 'Schieb die Sticker auf das Bild, wohin du magst!' : 'Hier sammelst du Sticker. Spiel etwas, dann bekommst du einen!');
   },
 };
 

@@ -2,7 +2,7 @@ import type { Activity } from '../core/activity';
 import { BACKGROUNDS, type BackgroundId } from '../art/scenes';
 import { art, artInner, cap, COLORS, nom, PAINTABLE } from '../art/things';
 import { sfx, tone } from '../core/audio';
-import { aim } from '../core/coach';
+import { aim, progress, showMe } from '../core/coach';
 import { animate, h, pick, rnd, sample, shuffle } from '../core/dom';
 import { ramp, variant } from '../core/steps';
 import dots from './dots.json';
@@ -38,16 +38,23 @@ const catching: Activity = {
     let drops: Drop[] = [];
     const place = () => (basket.style.left = `${at}%`);
     place();
-    const follow = (e: PointerEvent) => {
-      const r = field.getBoundingClientRect();
-      at = Math.min(92, Math.max(8, ((e.clientX - r.left) / r.width) * 100));
-      place();
-    };
+    // Der Korb wird geschoben und springt nicht zum Finger. Anfassen darf man überall.
+    let steered = false; // Zufallstreffer sind kein Fortschritt
+    let grab: { x: number; at: number; moved: boolean } | null = null;
     field.addEventListener('pointerdown', (e) => {
       field.setPointerCapture(e.pointerId);
-      follow(e);
+      grab = { x: e.clientX, at, moved: false };
     });
-    field.addEventListener('pointermove', (e) => e.buttons && follow(e));
+    field.addEventListener('pointermove', (e) => {
+      if (!grab || !e.buttons) return;
+      if (Math.abs(e.clientX - grab.x) > 8) grab.moved = steered = true;
+      at = Math.min(92, Math.max(8, grab.at + ((e.clientX - grab.x) / field.offsetWidth) * 100));
+      place();
+    });
+    field.addEventListener('pointerup', () => {
+      if (grab && !grab.moved) showMe(field);
+      grab = null;
+    });
 
     let nextAt = 0;
     let since = 0; // so viele falsche Dinge sind seit dem letzten richtigen gefallen
@@ -79,6 +86,8 @@ const catching: Activity = {
           if (d.right) {
             tally.children[caught]!.classList.add('on');
             caught++;
+            if (steered) progress(field);
+            steered = false;
             sfx.pop();
             animate(basket, 'hop');
             inside.append(h('span', { html: d.el.innerHTML }));
@@ -156,6 +165,7 @@ const differences: Activity = {
             s.removeAttribute('data-next');
           });
           found++;
+          progress(b);
           sfx.good();
           void ctx.say(found === count ? 'Alles gefunden!' : DIFF_LINES.left(count - found)).then(() => found === count && ctx.alive && ctx.finish());
         });
@@ -199,8 +209,10 @@ const connect: Activity = {
       m.classList.toggle('on', i < at);
       m.toggleAttribute('data-next', i === at || (at === n && i === 0));
     });
+    /** Der Strich beginnt immer am letzten Punkt. */
+    let drawing = false;
     const reach = (e: PointerEvent) => {
-      if (at > n) return;
+      if (at > n || !drawing) return;
       const r = board.getBoundingClientRect();
       const [x, y] = [((e.clientX - r.left) / r.width) * 104 - 2, ((e.clientY - r.top) / r.height) * 104 - 4];
       const next = points[at % n]!; // nach dem letzten Punkt zurück zur Eins
@@ -221,9 +233,15 @@ const connect: Activity = {
     };
     board.addEventListener('pointerdown', (e) => {
       board.setPointerCapture(e.pointerId);
-      reach(e);
+      const r = board.getBoundingClientRect();
+      const [x, y] = [((e.clientX - r.left) / r.width) * 104 - 2, ((e.clientY - r.top) / r.height) * 104 - 4];
+      const from = points[Math.max(0, at - 1)]!;
+      drawing = Math.hypot(from[0] - x, from[1] - y) < 13;
+      if (drawing) reach(e);
+      else showMe(board);
     });
     board.addEventListener('pointermove', (e) => e.buttons && reach(e));
+    board.addEventListener('pointerup', () => (drawing = false));
     board.addEventListener('pointerup', () => poly.setAttribute('points', points.slice(0, at).map((p) => `${p[0]},${p[1]}`).join(' ')));
     mark();
     void ctx.say(DOT_LINES.start);

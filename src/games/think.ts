@@ -3,7 +3,7 @@ import { birdSvg } from '../art/bird';
 import { ANIMALS } from '../art/animals';
 import { acc, accTint, art, cap, COLORS, heap, nom, named, nomTint, PAINTABLE, TINT_IDS, type Tint } from '../art/things';
 import { background, type BackgroundId } from '../art/scenes';
-import { aim } from '../core/coach';
+import { aim, showMe } from '../core/coach';
 import { freq, playMelody, melody, sfx, tone } from '../core/audio';
 import { animate, h, pick, rnd, sample, shuffle } from '../core/dom';
 import { ramp, variant } from '../core/steps';
@@ -417,11 +417,15 @@ const labyrinth: Activity = {
       const path = route(maze, here, Number(cell.dataset.cell));
       if (path.length <= 2) path.forEach(go);
     };
+    // Gezogen wird immer von Kibi aus.
+    let holding = false;
     board.addEventListener('pointerdown', (e) => {
       board.setPointerCapture(e.pointerId);
-      follow(e);
+      const r = kibi.getBoundingClientRect();
+      holding = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) < r.width * 0.9;
+      if (!holding) showMe(board);
     });
-    board.addEventListener('pointermove', (e) => e.buttons && follow(e));
+    board.addEventListener('pointermove', (e) => e.buttons && holding && follow(e));
     stage.append(board);
     place();
     void ctx.say(stars.size ? 'Sammle alle Sterne und führ mich dann zum Fisch!' : 'Führ mich mit dem Finger zum Fisch!');

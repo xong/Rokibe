@@ -2,10 +2,10 @@ import type { Activity, Ctx } from '../core/activity';
 import { CAKE, CONE, COOKIES, FLAVOURS, PIZZA, scoop, SUNDAE } from '../art/food';
 import { art, cap, COLORS } from '../art/things';
 import { sfx } from '../core/audio';
-import { aim, showMe } from '../core/coach';
+import { aim, progress, showMe } from '../core/coach';
 import { animate, h, pick, rnd, sample, shuffle } from '../core/dom';
 import { ramp, variant } from '../core/steps';
-import { amount, bake, carry, CHECK, columns, decorate, feast, flyIn, grid, GUESTS, guestLine, orderCard, pickOne, rub, wishText, type Point, type Topping, type Wish } from './kit';
+import { amount, bake, carry, CHECK, columns, decorate, feast, grid, GUESTS, guestLine, orderCard, pickOne, rub, touches, wishText, type Point, type Topping, type Wish } from './kit';
 import { NUMBERS } from './numbers';
 
 /** Wünsche werden mit den Leveln länger: mehr Zutaten, größere Mengen, mehr Ablenkung in der Schale. */
@@ -34,11 +34,6 @@ const blob = (color: string) => (g: CanvasRenderingContext2D, x: number, y: numb
   g.fill();
 };
 const dishOf = (cls: string, html: string) => h('div', { class: `dish ${cls}` }, h('div', { class: 'layer', html }));
-/** Liegt der Finger auf diesem Ding? */
-const touches = (el: Element, e: PointerEvent) => {
-  const r = el.getBoundingClientRect();
-  return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom;
-};
 const setup = (ctx: Ctx, dish: HTMLElement) => {
   const aside = h('div', { class: 'aside' });
   ctx.stage.replaceChildren(h('div', { class: 'split kitchen' }, dish, aside));
@@ -63,7 +58,6 @@ export const PIZZA_PICTURES: { text: string; parts: { id: string; at: Point }[] 
 ];
 export const PIZZA_FREE = 'Beleg die Pizza, wie du magst!';
 
-const PIZZA_SPOTS = grid(8, (x, y) => Math.hypot(x - 50, y - 50) < 34);
 const DOUGH = '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="49" fill="#d99a4e"/><circle cx="50" cy="50" r="47.500" fill="#efc27e"/><circle cx="50" cy="50" r="41" fill="#f8ddaa"/></svg>';
 const SAUCE = '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="#d9452f"/></svg>';
 const strands = (n: number, reach: number) => Array.from({ length: n }, () => {
@@ -111,10 +105,10 @@ const pizza: Activity = {
       const picture = PIZZA_PICTURES[Math.floor(step / 3) % PIZZA_PICTURES.length]!;
       const ids = [...new Set(picture.parts.map((p) => p.id))];
       const extra = sample(PIZZA.filter((t) => !ids.includes(t.id)), ramp(step, [0, 1, 2, 3]));
-      await decorate(ctx, { dish, aside, inside: inCircle(35), spots: PIZZA_SPOTS, guides: picture.parts, wish: ids.map((id) => [id, picture.parts.filter((p) => p.id === id).length]),
+      await decorate(ctx, { dish, aside, inside: inCircle(35), guides: picture.parts, wish: ids.map((id) => [id, picture.parts.filter((p) => p.id === id).length]),
         toppings: shuffle([...ids.map((id) => PIZZA.find((t) => t.id === id)!), ...extra]), text: picture.text });
-    } else if (mode === 'wunsch') await decorate(ctx, { dish, aside, inside: inCircle(35), spots: PIZZA_SPOTS, wish, order, toppings: shown, text: wishText(wish, PIZZA) });
-    else await decorate(ctx, { dish, aside, inside: inCircle(35), spots: PIZZA_SPOTS, toppings: sample(PIZZA, 8), text: PIZZA_FREE });
+    } else if (mode === 'wunsch') await decorate(ctx, { dish, aside, inside: inCircle(35), wish, order, toppings: shown, text: wishText(wish, PIZZA) });
+    else await decorate(ctx, { dish, aside, inside: inCircle(35), toppings: sample(PIZZA, 8), text: PIZZA_FREE });
     if (!ctx.alive) return;
     await bake(ctx, dish);
     if (ctx.alive) await feast(ctx, guest, dish, 6, (n) => dish.style.setProperty('--eaten', String(n)));
@@ -154,14 +148,14 @@ const torte: Activity = {
     const tiers = TIERS[ramp(step, [1, 2, 2, 3])]!;
     const dish = dishOf('torte', sponge(tiers));
     const aside = setup(ctx, dish);
-    const inTier = (x: number, y: number, edge = 0) => tiers.some(([tx, ty, w, hgt]) => x > tx + edge && x < tx + w - edge && y > ty + edge && y < ty + hgt - edge);
+    const inTier = (x: number, y: number) => tiers.some(([tx, ty, w, hgt]) => x > tx && x < tx + w && y > ty && y < ty + hgt);
 
-    // Creme wählen. Beim Wunsch muss es die richtige Sorte sein.
+    // Creme aussuchen und auf die Torte ziehen. Beim Wunsch muss es die richtige Sorte sein.
     const choice = sample(CREAMS, ramp(step, [3, 4, 5, 6]));
     const wanted = mode === 'wunsch' ? 0 : undefined;
     const cards = shuffle(choice);
     void ctx.say(`${guestLine(guest, 'eine Torte')} ${wanted === undefined ? 'Such eine Creme aus!' : CAKE_LINES.cream(choice[0]![2])}`);
-    const cream = cards[await pickOne(aside, cards.map(([color, shade, label]) => ({ label, html: `<svg class="art" viewBox="0 0 100 100"><path d="M12 48 H88 Q84 90 50 90 Q16 90 12 48 Z" fill="#fff"/><path d="M10 48 Q14 26 32 32 Q40 8 58 26 Q80 16 90 48 Q50 60 10 48 Z" fill="${color}"/><path d="M26 44 Q40 36 48 44 T74 40" stroke="${shade}" stroke-width="5" fill="none" stroke-linecap="round"/></svg>` })), wanted === undefined ? undefined : cards.indexOf(choice[0]!))]!;
+    const cream = cards[await pickOne(aside, cards.map(([color, shade, label]) => ({ label, html: `<svg class="art" viewBox="0 0 100 100"><path d="M12 48 H88 Q84 90 50 90 Q16 90 12 48 Z" fill="#fff"/><path d="M10 48 Q14 26 32 32 Q40 8 58 26 Q80 16 90 48 Q50 60 10 48 Z" fill="${color}"/><path d="M26 44 Q40 36 48 44 T74 40" stroke="${shade}" stroke-width="5" fill="none" stroke-linecap="round"/></svg>` })), dish, wanted === undefined ? undefined : cards.indexOf(choice[0]!))]!;
     if (!ctx.alive) return;
     void ctx.say('Streich die Torte rundherum ein!');
     (await rub(ctx, dish, { cells: grid(15, (x, y) => inTier(x, y)), radius: 13, dab: blob(cream[0]), clip(g, w, hgt) {
@@ -174,11 +168,10 @@ const torte: Activity = {
     /** Nächster Punkt auf einer Tortenschicht, mit etwas Abstand zum Rand. */
     const inside = (x: number, y: number): Point => tiers.map(([tx, ty, w, hgt]): Point => [Math.min(tx + w - 6, Math.max(tx + 6, x)), Math.min(ty + hgt - 6, Math.max(ty + 1, y))])
       .sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y))[0]!;
-    const spots = grid(7, (x, y) => inTier(x, y, 6));
     if (mode === 'wunsch') {
       const { wish, shown } = makeWish(step, CAKE, ramp(step, [3, 5, 7, 9, 11, 13]));
-      await decorate(ctx, { dish, aside, inside, spots, wish, order: orderCard(guest, wish, CAKE), toppings: shown, text: wishText(wish, CAKE) });
-    } else await decorate(ctx, { dish, aside, inside, spots, toppings: sample(CAKE, 8), text: 'Verzier die Torte, wie du magst!' });
+      await decorate(ctx, { dish, aside, inside, wish, order: orderCard(guest, wish, CAKE), toppings: shown, text: wishText(wish, CAKE) });
+    } else await decorate(ctx, { dish, aside, inside, toppings: sample(CAKE, 8), text: 'Verzier die Torte, wie du magst!' });
     if (!ctx.alive) return;
 
     if (mode === 'geburtstag') {
@@ -193,18 +186,28 @@ const torte: Activity = {
 /** Kerzen aufstecken, zählen, singen lassen und auspusten. */
 async function candles(ctx: Ctx, dish: HTMLElement, aside: HTMLElement, [x, y, w]: Tier, guest: string, age: number): Promise<void> {
   aside.replaceChildren(h('div', { class: 'order' }, h('span', { class: 'guest', html: art(guest) }), h('b', { class: 'number', text: String(age) })));
-  const field = h('button', { class: 'tapfield', 'aria-label': 'Kerze aufstecken', 'data-next': true });
   const row = h('div', { class: 'candles', style: `left:${x}%;width:${w}%;bottom:${100 - y - 1}%` });
-  dish.append(row, field);
+  dish.append(row);
   const colors = Object.values(COLORS);
+  const nextCandle = () => candle(colors[row.childElementCount % colors.length]!);
+  const box = h('button', { class: 'topping', 'aria-label': 'Kerze', 'data-next': true, html: nextCandle() });
+  aside.append(h('div', { class: 'toppings', style: '--k:3' }, box));
   void ctx.say(`${CAKE_LINES.age(guestName(guest), age)} Steck so viele Kerzen auf die Torte!`);
-  await new Promise<void>((resolve) => field.addEventListener('pointerdown', () => {
-    if (row.childElementCount >= age) return;
-    row.append(h('span', { class: 'candle landing', html: candle(colors[row.childElementCount % colors.length]!) }));
-    sfx.pop();
-    const n = row.childElementCount;
-    void ctx.say(n === age ? CAKE_LINES.candles(n) : `${cap(NUMBERS[n]!)}!`).then(() => n === age && resolve());
-  }));
+  await new Promise<void>((resolve) => {
+    aim(box, () => ({ kind: 'drag', from: box, to: [dish] }));
+    carry(box, { to: () => dish, start: () => sfx.tap(), drop() {
+      if (row.childElementCount >= age) return;
+      row.append(h('span', { class: 'candle landing', html: nextCandle() }));
+      box.innerHTML = nextCandle();
+      sfx.pop();
+      progress(dish);
+      const n = row.childElementCount;
+      if (n === age) box.parentElement!.remove();
+      void ctx.say(n === age ? CAKE_LINES.candles(n) : `${cap(NUMBERS[n]!)}!`).then(() => n === age && resolve());
+    } });
+  });
+  const field = h('button', { class: 'tapfield', 'aria-label': 'Kerze auspusten', 'data-next': true });
+  dish.append(field);
   if (!ctx.alive) return;
   row.classList.add('lit');
   void ctx.say('Die Kerzen brennen. Tippe sie an und puste sie aus!');
@@ -215,6 +218,7 @@ async function candles(ctx: Ctx, dish: HTMLElement, aside: HTMLElement, [x, y, w
     if (!burning.length) return;
     burning.reduce((a, b) => (Math.abs(middle(b) - e.clientX) < Math.abs(middle(a) - e.clientX) ? b : a)).classList.add('out');
     sfx.wind();
+    progress(field);
     if (burning.length === 1) void ctx.say('Alle Kerzen sind aus! Herzlichen Glückwunsch!').then(() => resolve());
   }));
   field.remove();
@@ -256,30 +260,28 @@ const cookies: Activity = {
     };
     const { wish, shown } = makeWish(step, COOKIES, ramp(step, [3, 5, 6, 8, 9]));
     const fitting = limit(wish, 9);
-    if (mode === 'wunsch') await decorate(ctx, { dish, aside, inside, spots: [...slots], wish: fitting, order: orderCard(guest, fitting, COOKIES), toppings: shown, text: `Stich die Plätzchen aus! ${wishText(fitting, COOKIES)}` });
-    else await decorate(ctx, { dish, aside, inside, spots: [...slots], toppings: sample(COOKIES, 6), text: 'Stich die Plätzchen aus!', min: 4, max: 9 });
+    if (mode === 'wunsch') await decorate(ctx, { dish, aside, inside, wish: fitting, order: orderCard(guest, fitting, COOKIES), toppings: shown, text: `Stich die Plätzchen aus! ${wishText(fitting, COOKIES)}` });
+    else await decorate(ctx, { dish, aside, inside, toppings: sample(COOKIES, 6), text: 'Stich die Plätzchen aus!', min: 4, max: 9 });
     if (!ctx.alive) return;
     dough.remove();
     dish.firstElementChild!.innerHTML = SHEET;
     await bake(ctx, dish);
     if (!ctx.alive) return;
 
-    // Zuckerguss: Farbe wählen, Plätzchen antippen.
+    // Zuckerguss: den Topf über die Plätzchen ziehen.
     const side = setup(ctx, dish);
-    let color = pick(ICINGS);
+    let color = '';
     const baked = [...dish.querySelectorAll<HTMLElement>('.bit')];
     const pots = sample(ICINGS, 6);
-    if (!pots.includes(color)) color = pots[0]!;
     side.append(h('div', { class: 'toppings', style: '--k:3' }, ...pots.map((c) => {
-      const b = h('button', { class: `topping pot${c === color ? ' on' : ''}`, 'aria-label': 'Zuckerguss', html: `<svg class="art" viewBox="0 0 100 100"><path d="M8 40 H92 Q88 92 50 92 Q12 92 8 40 Z" fill="#fff" stroke="#cfdbe2" stroke-width="4"/><ellipse cx="50" cy="40" rx="42" ry="15" fill="${c}" stroke="#cfdbe2" stroke-width="4"/></svg>` });
+      const b = h('button', { class: 'topping pot', 'aria-label': 'Zuckerguss', html: `<svg class="art" viewBox="0 0 100 100"><path d="M8 40 H92 Q88 92 50 92 Q12 92 8 40 Z" fill="#fff" stroke="#cfdbe2" stroke-width="4"/><ellipse cx="50" cy="40" rx="42" ry="15" fill="${c}" stroke="#cfdbe2" stroke-width="4"/></svg>` });
       carry(b, {
+        to: () => dish,
         start() {
           color = c;
-          side.querySelector('.on')?.classList.remove('on');
-          b.classList.add('on');
           sfx.tap();
         },
-        // Wer den Topf über die Plätzchen zieht, bestreicht sie gleich.
+        // Der Topf bestreicht jedes Plätzchen, über das er gezogen wird.
         over: (e) => ice?.(baked.find((k) => touches(k, e))),
       });
       return b;
@@ -302,9 +304,13 @@ const cookies: Activity = {
         b.style.setProperty('--ice', color);
         animate(b, 'hop');
         sfx.pop();
+        progress(b);
         mark();
       };
-      baked.forEach((b) => b.addEventListener('pointerdown', () => ice!(b)));
+      baked.forEach((b, i) => {
+        aim(b, () => ({ kind: 'drag', from: side.querySelectorAll('.pot')[i % pots.length], to: [b] }));
+        b.addEventListener('pointerdown', () => showMe(b));
+      });
       mark();
     });
     dish.classList.remove('icingtime');
@@ -401,8 +407,9 @@ const icecream: Activity = {
         // Aus dem blassen Platz wird die echte Kugel.
         spot.innerHTML = scoop(f[2], f[3]);
         spot.classList.remove('place', 'now');
-        flyIn(spot, b);
+        spot.classList.add('landing');
         sfx.pop();
+        progress(dish);
         n++;
         if (mode === 'frei' && n < max) stack.append(place(BLANK));
         mark();
@@ -412,10 +419,9 @@ const icecream: Activity = {
         if (n === max) void spoken.then(() => ctx.wait(400)).then(() => ctx.alive && resolve());
       };
       ready.addEventListener('click', () => resolve());
-      // Antippen oder irgendwohin ziehen: Die Kugel landet immer auf der Waffel.
       buttons.forEach((b, i) => {
         aim(b, () => ({ kind: 'drag', from: b, to: [nextPlace()] }));
-        carry(b, { start: () => sfx.tap(), tap: () => give(i), drop: () => give(i) });
+        carry(b, { to: () => dish, start: () => sfx.tap(), drop: () => give(i) });
       });
       dish.addEventListener('pointerdown', () => open && showMe(dish));
     });
@@ -424,7 +430,7 @@ const icecream: Activity = {
 
     // Zum Schluss noch etwas Schönes obendrauf.
     void ctx.say(ICE_LINES.top);
-    const extra = SUNDAE[await pickOne(aside, SUNDAE.map((t) => ({ html: t.svg, label: t.many })))]!;
+    const extra = SUNDAE[await pickOne(aside, SUNDAE.map((t) => ({ html: t.svg, label: t.many })), dish)]!;
     if (!ctx.alive) return;
     const top = h('span', { class: `extra ${extra.id}`, html: extra.svg });
     stack.lastElementChild!.append(top);

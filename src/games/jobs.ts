@@ -2,11 +2,11 @@ import type { Activity } from '../core/activity';
 import { VEHICLES, vehicle } from '../art/vehicles';
 import { art, artInner, cap, COLORS, nom, TINT_IDS, TINTS, type Tint } from '../art/things';
 import { sfx, tone } from '../core/audio';
-import { aim, showMe } from '../core/coach';
+import { aim, progress, showMe } from '../core/coach';
 import { animate, h, pick, rnd, sample, shuffle } from '../core/dom';
 import { dragAndDrop } from '../core/drag';
 import { ramp, variant } from '../core/steps';
-import { carry, grid, pickOne, rub, type Point } from './kit';
+import { carry, grid, pickOne, rub, touches, type Point } from './kit';
 import { NUMBERS } from './numbers';
 
 const L = 'fill="none" stroke-linecap="round" stroke-linejoin="round"';
@@ -177,7 +177,7 @@ const carwash: Activity = {
         const wish = pick(TINT_IDS.filter((t) => PAINTS[t] !== color));
         const cans = shuffle(TINT_IDS);
         void ctx.say(WASH_LINES.paint(wish));
-        await pickOne(aside, cans.map((t) => ({ label: TINTS[t], html: svg(`<rect x="26" y="34" width="48" height="60" rx="9" fill="${PAINTS[t]}"/><rect x="36" y="14" width="28" height="18" rx="5" fill="#cfd3da"/><path d="M14 10 l12 6 M10 24 h14 M14 38 l12 -6" stroke="${PAINTS[t]}" stroke-width="6" stroke-linecap="round"/>`) })), cans.indexOf(wish));
+        await pickOne(aside, cans.map((t) => ({ label: TINTS[t], html: svg(`<rect x="26" y="34" width="48" height="60" rx="9" fill="${PAINTS[t]}"/><rect x="36" y="14" width="28" height="18" rx="5" fill="#cfd3da"/><path d="M14 10 l12 6 M10 24 h14 M14 38 l12 -6" stroke="${PAINTS[t]}" stroke-width="6" stroke-linecap="round"/>`) })), car, cans.indexOf(wish));
         if (!ctx.alive) return;
         color = PAINTS[wish];
         picture.innerHTML = vehicle(id, color);
@@ -240,47 +240,52 @@ const garden: Activity = {
     const beds = plan.map((id) => h('button', { class: 'plot', 'aria-label': 'Beet', 'data-crop': id }, h('span', { class: 'soil' }), h('span', { class: 'plant' })));
     const bar = h('div', { class: 'aside bar' });
     const basket = h('div', { class: 'basket' });
-    ctx.stage.append(h('div', { class: 'col gardenbox' }, h('div', { class: 'plots', style: `--n:${Math.ceil(plots / (plots > 3 ? 2 : 1))};--tall:${plots > 3 ? 2 : plots === 3 ? 3 : 2}` }, ...beds), bar));
+    const field = h('div', { class: 'plots', style: `--n:${Math.ceil(plots / (plots > 3 ? 2 : 1))};--tall:${plots > 3 ? 2 : plots === 3 ? 3 : 2}` }, ...beds);
+    ctx.stage.append(h('div', { class: 'col gardenbox' }, field, bar));
+    beds.forEach((b) => b.addEventListener('pointerdown', () => showMe(b)));
 
-    /** Ein Arbeitsschritt: jedes Beet muss einmal (oder öfter) angetippt werden. */
+    /** Ein Arbeitsschritt: Das Werkzeug wird über jedes Beet gezogen, je nach Aufgabe auch mehrmals. */
     const phase = async (text: string, tool: number, act: (bed: HTMLElement, n: number) => void, times = 1) => {
       if (!ctx.alive) return;
-      if (ownTools && tool >= 0) {
-        void ctx.say(`${text} ${GARDEN_LINES.tool}`);
-        await pickOne(bar, TOOLS.map((t) => ({ html: t.html, label: t.id })), tool);
-      } else {
-        if (tool >= 0) bar.replaceChildren(h('div', { class: 'topping on still', html: TOOLS[tool]!.html }));
-        void ctx.say(text);
-      }
       const counts = beds.map(() => 0);
+      let done = false;
       const mark = () => beds.forEach((b, i) => b.toggleAttribute('data-next', i === counts.findIndex((c) => c < times)));
-      mark();
-      const off = new AbortController();
-      const held = bar.querySelector<HTMLElement>('.topping.on');
       await new Promise<void>((resolve) => {
-        const work = (i: number) => {
-          if (off.signal.aborted || i < 0 || counts[i]! >= times) return;
-          act(beds[i]!, ++counts[i]!);
-          mark();
-          if (counts.every((c) => c >= times)) resolve();
-        };
-        beds.forEach((b, i) => {
-          b.addEventListener('pointerdown', () => work(i), { signal: off.signal });
-          // Die Hand nimmt das Werkzeug und trägt es zum Beet.
-          aim(b, () => (held?.isConnected ? { kind: 'drag', from: held, to: [b] } : { kind: 'tap' }));
+        const held = TOOLS.map((t, k) => {
+          const b = h('button', { class: 'topping', 'aria-label': t.id, html: t.html });
+          let above = -1;
+          let wrong = false;
+          carry(b, { to: () => field, start() {
+            above = -1;
+            wrong = false;
+          }, over(e) {
+            const now = beds.findIndex((bed) => touches(bed, e));
+            if (now === above || done) return;
+            above = now;
+            if (now < 0) return;
+            if (k !== tool) {
+              if (wrong) return;
+              wrong = true;
+              sfx.hmm();
+              animate(beds[now]!, 'nope');
+              return void ctx.say(GARDEN_LINES.tool);
+            }
+            if (counts[now]! >= times) return;
+            act(beds[now]!, ++counts[now]!);
+            progress(field);
+            mark();
+            if (!counts.every((c) => c >= times)) return;
+            done = true;
+            resolve();
+          } });
+          return b;
         });
-        // Das Werkzeug lässt sich auch über die Beete ziehen, jedes berührte Beet zählt einmal.
-        let above = -1;
-        if (held) carry(held, { over(e) {
-          const now = beds.findIndex((b) => {
-            const r = b.getBoundingClientRect();
-            return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom;
-          });
-          if (now !== above) work(now);
-          above = now;
-        } });
+        beds.forEach((b) => aim(b, () => ({ kind: 'drag', from: held[tool], to: [b] })));
+        const offered = ownTools ? held : [held[tool]!];
+        bar.replaceChildren(h('div', { class: 'toppings', style: `--k:${offered.length}` }, ...offered));
+        mark();
+        void ctx.say(ownTools ? `${text} ${GARDEN_LINES.tool}` : text);
       });
-      off.abort();
       await ctx.wait(700);
     };
 
@@ -292,7 +297,7 @@ const garden: Activity = {
       for (const id of ids) {
         const packs = shuffle([id, ...sample(Object.keys(CROPS).filter((c) => !ids.includes(c)), ramp(step, [1, 2, 3]))]);
         void ctx.say(GARDEN_LINES.pack(id));
-        await pickOne(bar, packs.map((p) => ({ label: p, html: `<span class="seedbag">${crop(p)}</span>` })), packs.indexOf(id));
+        await pickOne(bar, packs.map((p) => ({ label: p, html: `<span class="seedbag">${crop(p)}</span>` })), field, packs.indexOf(id));
         if (!(await ctx.wait(500))) return;
       }
     }
@@ -318,13 +323,23 @@ const garden: Activity = {
     if (!(await ctx.wait(700))) return;
     bar.replaceChildren(basket);
     let n = 0;
-    await phase(GARDEN_LINES.pick, -1, (b) => {
-      basket.append(h('span', { html: crop(b.dataset.crop!) }));
-      b.classList.remove('ripe', 'sown', 'dug');
-      b.querySelector('.plant')!.replaceChildren();
-      sfx.pop();
-      if (++n < plots) void ctx.say(`${cap(NUMBERS[n]!)}!`);
+    void ctx.say(GARDEN_LINES.pick);
+    await new Promise<void>((resolve) => {
+      const plants = beds.map((b) => b.querySelector<HTMLElement>('.plant')!);
+      plants.forEach((p) => p.style.setProperty('--grow', '1'));
+      ctx.cleanup(dragAndDrop({
+        items: plants, targets: [basket], goal: () => basket,
+        onDrop(plant) {
+          const bed = plant.parentElement!;
+          basket.append(h('span', { html: crop(bed.dataset.crop!) }));
+          bed.classList.remove('ripe', 'sown', 'dug');
+          if (++n < plots) void ctx.say(`${cap(NUMBERS[n]!)}!`);
+          else resolve();
+          return true;
+        },
+      }));
     });
+    if (!(await ctx.wait(700))) return;
     if (!ctx.alive) return;
     await ctx.say(GARDEN_LINES.done);
     if (ctx.alive) ctx.finish();
@@ -443,49 +458,45 @@ const salon: Activity = {
         }
       };
       let curl = true;
-      head.addEventListener('pointerdown', (e) => {
-        head.setPointerCapture(e.pointerId);
-                // Noch einmal mit dem Lockenstab macht das Haar wieder glatt.
-        curl = !strands.some((s) => s.curly) || strands.filter((s) => s.curly).length < STRANDS / 2;
-        work(e);
-        if (!cutOnce) showMe(head); // ins Gesicht getippt
-      });
-      head.addEventListener('pointermove', (e) => e.buttons && work(e));
-
-      const choose = (el: HTMLElement, t: Tool, c = color) => {
-        bar.querySelector('.on')?.classList.remove('on');
-        el.classList.add('on');
-        [tool, color] = [t, c];
-        sfx.tap();
-      };
-      const button = (html: string, label: string, tap: (el: HTMLElement) => void, cls = '') => {
+      head.addEventListener('pointerdown', () => showMe(head));
+      /** Jedes Werkzeug wird aus der Schale ins Haar gezogen und wirkt, solange es darüberfährt. */
+      const toolButton = (html: string, label: string, t: Tool, cls = '', c = color) => {
         const b = h('button', { class: `topping ${cls}`, 'aria-label': label, html });
-        // Schere und Farbe lassen sich auch direkt ins Haar ziehen.
-        if (cls.includes('tool') || cls.includes('dye')) carry(b, { start: () => tap(b), over: work });
-        else b.addEventListener('click', () => tap(b));
+        carry(b, { to: () => head, over: work, start() {
+          [tool, color] = [t, c];
+          sfx.tap();
+          // Noch einmal mit dem Lockenstab macht das Haar wieder glatt.
+          curl = strands.filter((s) => s.curly).length < STRANDS / 2;
+        } });
         return b;
       };
-      const bar = h('div', { class: 'toppings salonbar', style: '--k:8' },
-        button(icon.schere, 'Schere', (b) => choose(b, 'schere'), `tool${tool === 'schere' ? ' on' : ''}`),
-        button(icon.wuchs, 'Haarwuchsmittel', (b) => choose(b, 'wuchs'), `tool${tool === 'wuchs' ? ' on' : ''}`),
-        button(icon.locken, 'Lockenstab', (b) => choose(b, 'locken'), `tool${tool === 'locken' ? ' on' : ''}`),
-        ...HAIR_COLORS.map((c) => button('', 'Haarfarbe', (b) => choose(b, 'farbe', c), `dye${tool === 'farbe' && c === color ? ' on' : ''}`)),
-        ...Object.entries(EXTRAS).map(([id, inner]) => button(`<svg class="art" viewBox="${id === 'brille' ? '60 90 80 44' : id === 'blume' ? '114 52 44 44' : '54 8 92 62'}">${inner}</svg>`, id, (b) => {
+      const wearButton = ([id, inner]: [string, string]) => {
+        const b = h('button', { class: 'topping', 'aria-label': id, html: `<svg class="art" viewBox="${id === 'brille' ? '60 90 80 44' : id === 'blume' ? '114 52 44 44' : '54 8 92 62'}">${inner}</svg>` });
+        // Zum Aufsetzen auf den Kopf ziehen, noch einmal nimmt es wieder ab.
+        carry(b, { to: () => head, start: () => sfx.tap(), drop() {
           if (worn.has(id)) worn.delete(id);
           else worn.add(id);
           b.classList.toggle('worn', worn.has(id));
           head.querySelector('.worn')!.innerHTML = [...worn].map((w) => EXTRAS[w]).join('');
           sfx.pop();
-        })),
-        button(svg('<path d="M34 18 L68 50 L34 82" stroke="#fff" stroke-width="15" '+L+'/>'), 'Nächster Kunde', () => {
-          sfx.good();
-          at = (at + 1) % CUSTOMERS.length;
-          seat();
-        }, 'nextone'));
+        } });
+        return b;
+      };
+      const nextOne = h('button', { class: 'topping nextone', 'aria-label': 'Nächster Kunde', html: svg('<path d="M34 18 L68 50 L34 82" stroke="#fff" stroke-width="15" '+L+'/>') });
+      nextOne.addEventListener('click', () => {
+        sfx.good();
+        at = (at + 1) % CUSTOMERS.length;
+        seat();
+      });
+      const scissors = toolButton(icon.schere, 'Schere', 'schere');
+      const bar = h('div', { class: 'toppings salonbar', style: '--k:8' }, scissors,
+        toolButton(icon.wuchs, 'Haarwuchsmittel', 'wuchs'), toolButton(icon.locken, 'Lockenstab', 'locken'),
+        ...HAIR_COLORS.map((c) => toolButton('', 'Haarfarbe', 'farbe', 'dye', c)),
+        ...Object.entries(EXTRAS).map(wearButton), nextOne);
       bar.querySelectorAll<HTMLElement>('.dye').forEach((b, i) => (b.style.background = HAIR_COLORS[i]!));
       // Zu Beginn zeigt die Hand, dass die Schere ins Haar gehört.
       head.toggleAttribute('data-next', !cutOnce);
-      aim(head, () => ({ kind: 'drag', from: bar.querySelector('.tool.on, .dye.on') ?? bar.firstElementChild, to: [front] }));
+      aim(head, () => ({ kind: 'drag', from: scissors, to: [front] }));
       ctx.stage.replaceChildren(h('div', { class: 'split kitchen' }, h('div', { class: 'dish salon' }, head), h('div', { class: 'aside' }, bar)));
     };
     seat();

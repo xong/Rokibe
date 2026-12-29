@@ -36,8 +36,11 @@ const middle = (el: Element): [number, number] => {
   return [r.left + r.width / 2, r.top + r.height / 2];
 };
 
-/** Zeigt den Handgriff zweimal. Liefert die Funktion zum Abbrechen. */
-export function demonstrate(screen: HTMLElement, el: Element): () => void {
+/** Das Kind ist einen Schritt weiter: Die Zeit bis zur nächsten Hilfe beginnt von vorn. */
+export const progress = (el: Element): void => void el.dispatchEvent(new CustomEvent('progress', { bubbles: true }));
+
+/** Weg des Fingers auf dem Bildschirm. Den nimmt die Zeigehand und in den Tests auch der Roboter. */
+export function wayOf(el: Element): { kind: Gesture; start: Element; way: [number, number][] } {
   const { kind, from, to = [] } = aimOf(el);
   const start = from ?? el;
   const at = middle(start);
@@ -52,6 +55,14 @@ export function demonstrate(screen: HTMLElement, el: Element): () => void {
     const y = start.getBoundingClientRect().top + start.getBoundingClientRect().height * 0.15;
     way = way.map(([x]) => [x, y]);
   }
+  return { kind, start, way };
+}
+(globalThis as { wayOf?: typeof wayOf }).wayOf = wayOf; // nur für Tests
+
+/** Zeigt den Handgriff zweimal. Liefert die Funktion zum Abbrechen. */
+export function demonstrate(screen: HTMLElement, el: Element): () => void {
+  const { kind, start, way } = wayOf(el);
+  const at = way[0]!;
 
   const layer = document.createElement('div');
   layer.className = 'coach';

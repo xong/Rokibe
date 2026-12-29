@@ -1,8 +1,9 @@
 import type { Ctx } from '../core/activity';
 import { art, cap, nom } from '../art/things';
 import { sfx, tone } from '../core/audio';
-import { aim, showMe } from '../core/coach';
-import { animate, h, sample } from '../core/dom';
+import { aim, progress, showMe } from '../core/coach';
+import { animate, h } from '../core/dom';
+import { approached } from '../core/drag';
 import { NUMBERS } from './numbers';
 
 /**
@@ -34,7 +35,7 @@ export function grid(gap: number, inside: (x: number, y: number) => boolean): Po
   return out;
 }
 
-/** Das Kind reibt mit dem Finger über die Fläche. Antippen geht auch. Endet, wenn fast alles berührt ist. */
+/** Das Kind reibt mit dem Finger über die Fläche. Endet, wenn fast alles berührt ist. */
 export function rub(ctx: Ctx, host: HTMLElement, { cells, radius = 14, dab, draw, clip }: RubOptions): Promise<HTMLCanvasElement> {
   const box = host.getBoundingClientRect();
   const w = 520;
@@ -58,6 +59,7 @@ export function rub(ctx: Ctx, host: HTMLElement, { cells, radius = 14, dab, draw
   return new Promise((resolve) => {
     const last = new Map<number, Point>();
     let noisy = 0;
+    let rubbed = false;
     const touch = (x: number, y: number) => {
       dab(g, (x / 100) * w, (y / 100) * hgt, (radius / 100) * w);
       // Abstand in Breitenprozent, damit der Pinsel auch auf flachen Flächen rund bleibt.
@@ -71,9 +73,14 @@ export function rub(ctx: Ctx, host: HTMLElement, { cells, radius = 14, dab, draw
       const from = last.get(e.pointerId);
       if (!from) return;
       const to = at(e);
-      const steps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / (radius / 2)));
+      const far = Math.hypot(to[0] - from[0], to[1] - from[1]);
+      if (!rubbed && far < 2) return;
+      rubbed = true;
+      const before = open.size;
+      const steps = Math.max(1, Math.ceil(far / (radius / 2)));
       for (let i = 1; i <= steps; i++) touch(from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps);
       last.set(e.pointerId, to);
+      if (open.size < before) progress(canvas);
       if (performance.now() - noisy > 140) {
         noisy = performance.now();
         tone(200, 0.1, 'rassel', 0.05);
@@ -89,10 +96,12 @@ export function rub(ctx: Ctx, host: HTMLElement, { cells, radius = 14, dab, draw
       if (canvas.classList.contains('finished')) return;
       canvas.setPointerCapture(e.pointerId);
       last.set(e.pointerId, at(e));
-      move(e);
+      rubbed = false;
     });
     canvas.addEventListener('pointermove', move);
-    for (const type of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(type, (e) => last.delete(e.pointerId));
+    for (const type of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(type, (e) => {
+      if (last.delete(e.pointerId) && !rubbed) showMe(canvas); // nur getippt
+    });
   });
 }
 
@@ -136,8 +145,6 @@ interface DecorateOptions {
   aside: HTMLElement;
   /** Rückt einen Punkt auf die belegbare Fläche. */
   inside: (x: number, y: number) => Point;
-  /** Freie Plätze für Zutaten, die nur angetippt wurden. */
-  spots: Point[];
   /** Genaue Vorgabe. Ohne sie ist alles erlaubt, bis das Kind den Haken antippt. */
   wish?: Wish;
   /** Feste Plätze für ein Motiv. */
@@ -155,10 +162,13 @@ const spotIn = (area: HTMLElement, e: PointerEvent): Point => {
   return [((e.clientX - r.left) / r.width) * 100, ((e.clientY - r.top) / r.height) * 100];
 };
 
-/** Knopf, dessen Bild sich mit dem Finger wegziehen lässt. Antippen und Ziehen führen beide zum Erfolg. */
-export function carry(b: HTMLElement, { start, tap, drop, over }: {
+/**
+ * Ding aus der Schale, das sich mit dem Finger wegziehen lässt. Losgelassen in der Nähe von `to` gilt es als abgelegt,
+ * sonst gleitet es zurück. Nur antippen bewirkt nichts, dann zeigt Kibi das Schieben.
+ */
+export function carry(b: HTMLElement, { to, start, drop, over }: {
+  to: () => HTMLElement;
   start?: () => void;
-  tap?: () => void;
   drop?: (e: PointerEvent) => void;
   /** Läuft beim Ziehen ständig mit, etwa für die Gießkanne über den Beeten. */
   over?: (e: PointerEvent) => void;
@@ -168,44 +178,41 @@ export function carry(b: HTMLElement, { start, tap, drop, over }: {
     down.preventDefault();
     b.setPointerCapture(down.pointerId);
     start?.();
+    const target = to();
+    target.classList.add('calling');
+    b.classList.add('dragging');
     const thing = (b.firstElementChild ?? b) as HTMLElement;
     let moved = false;
     const stop = new AbortController();
     const { signal } = stop;
     b.addEventListener('pointermove', (e) => {
       const [dx, dy] = [e.clientX - down.clientX, e.clientY - down.clientY];
-      if (Math.hypot(dx, dy) > 14) moved = true;
-      if (!moved) return;
-      b.classList.add('dragging');
+      if (Math.hypot(dx, dy) > 10) moved = true;
       thing.style.translate = `${dx}px ${dy}px`;
-      over?.(e);
+      if (moved) over?.(e);
     }, { signal });
     const up = (e: PointerEvent) => {
       stop.abort();
       thing.style.translate = '';
       b.classList.remove('dragging');
+      target.classList.remove('calling');
       if (e.type === 'pointercancel') return;
-      if (moved) drop?.(e);
-      else tap?.();
+      if (!moved) return showMe(b);
+      if (touches(target, e) || approached(target, down, e)) drop?.(e);
     };
     b.addEventListener('pointerup', up, { signal });
     b.addEventListener('pointercancel', up, { signal });
   });
 }
 
-/** Lässt ein frisch gelegtes Ding sichtbar von `from` an seinen Platz fliegen. */
-export function flyIn(el: HTMLElement, from: Element): void {
-  const [a, b] = [from.getBoundingClientRect(), el.getBoundingClientRect()];
-  if (!b.width) return;
-  const start = `translate(${a.left + a.width / 2 - b.left - b.width / 2}px, ${a.top + a.height / 2 - b.top - b.height / 2}px)`;
-  el.animate([{ transform: start }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(0.3, 0.8, 0.5, 1)' });
-}
+/** Liegt der Finger auf diesem Ding? */
+export const touches = (el: Element, e: PointerEvent): boolean => {
+  const r = el.getBoundingClientRect();
+  return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom;
+};
 
-/**
- * Belegen: Antippen lässt die Zutat auf einen freien Platz fliegen, Ziehen legt sie genau dorthin.
- * Ein Tipp auf die Fläche legt die zuletzt benutzte Zutat noch einmal hin.
- */
-export function decorate(ctx: Ctx, { dish, toppings, aside, inside, spots, wish, guides, order, text, min = 3, max = 50 }: DecorateOptions): Promise<void> {
+/** Belegen: Das Kind zieht Zutaten aus der Schale auf die Fläche. */
+export function decorate(ctx: Ctx, { dish, toppings, aside, inside, wish, guides, order, text, min = 3, max = 50 }: DecorateOptions): Promise<void> {
   return new Promise((resolve) => {
     const bits = h('div', { class: 'bits' });
     const used = new Map<string, number>();
@@ -213,10 +220,8 @@ export function decorate(ctx: Ctx, { dish, toppings, aside, inside, spots, wish,
     if (free) bits.append(...free.map((g) => g.el));
     const field = h('div', { class: 'tapfield' });
     dish.append(bits, field);
-    let chosen: Topping | null = null;
     let total = 0;
     let done = false;
-    const placed: Point[] = [];
     const need = (id: string) => (wish ? (wish.find((w) => w[0] === id)?.[1] ?? 0) - (used.get(id) ?? 0) : Infinity);
     const ready = h('button', { class: 'round ready', 'aria-label': 'Fertig', html: CHECK });
     ready.hidden = true;
@@ -237,7 +242,7 @@ export function decorate(ctx: Ctx, { dish, toppings, aside, inside, spots, wish,
       ready.hidden = true;
       resolve();
     };
-    const put = (t: Topping, x: number, y: number, from?: Element) => {
+    const put = (t: Topping, x: number, y: number) => {
       if (done || total >= max) return;
       if (need(t.id) <= 0) {
         sfx.hmm();
@@ -254,11 +259,9 @@ export function decorate(ctx: Ctx, { dish, toppings, aside, inside, spots, wish,
         slot.el.remove();
         at = slot.at;
       }
-      placed.push(at);
-      const el = bit(t, at, from ? '' : 'landing', free ? 0 : Math.random() * 50 - 25);
-      bits.append(el);
-      if (from) flyIn(el, from);
+      bits.append(bit(t, at, 'landing', free ? 0 : Math.random() * 50 - 25));
       sfx.pop();
+      progress(dish);
       total++;
       const n = (used.get(t.id) ?? 0) + 1;
       used.set(t.id, n);
@@ -272,35 +275,11 @@ export function decorate(ctx: Ctx, { dish, toppings, aside, inside, spots, wish,
       if (!left) return void ctx.say(`${cap(NUMBERS[n] ?? 'fertig')}!`).then(() => ctx.alive && end());
       if (NUMBERS[n]) void ctx.say(`${cap(NUMBERS[n]!)}!`);
     };
-    /** Der Platz mit dem größten Abstand zu allem, was schon liegt. */
-    const roomy = (): Point => {
-      const distance = (p: Point) => Math.min(99, ...placed.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1])));
-      return sample(spots, 14).reduce((a, b) => (distance(b) > distance(a) ? b : a));
-    };
-    field.addEventListener('pointerdown', (e) => {
-      if (chosen && need(chosen.id) > 0) return put(chosen, ...spotIn(dish, e));
-      showMe(field);
-    });
+    field.addEventListener('pointerdown', () => showMe(field));
     buttons.forEach((b, i) => {
       const t = toppings[i]!;
       aim(b, () => ({ kind: 'drag', from: b, to: [free?.find((g) => g.id === t.id && !g.full)?.el ?? dish] }));
-      carry(b, {
-        start() {
-          chosen = t;
-          buttons.forEach((other) => other.classList.toggle('on', other === b));
-          dish.classList.add('calling');
-        },
-        tap() {
-          dish.classList.remove('calling');
-          put(t, ...roomy(), b);
-        },
-        drop(e) {
-          dish.classList.remove('calling');
-          const [x, y] = spotIn(dish, e);
-          if (x > -6 && x < 106 && y > -6 && y < 106) put(t, x, y);
-          else put(t, ...roomy(), b); // knapp daneben zählt auch
-        },
-      });
+      carry(b, { to: () => dish, start: () => sfx.tap(), drop: (e) => put(t, ...spotIn(dish, e)) });
     });
     ready.addEventListener('click', end);
     aside.replaceChildren(...[order, h('div', { class: 'toppings', style: `--k:${columns(toppings.length)}` }, ...buttons), ready].filter((x) => !!x));
@@ -346,6 +325,7 @@ export async function feast(ctx: Ctx, guest: string, dish: HTMLElement, bites: n
     dish.lastElementChild!.addEventListener('pointerdown', () => {
       if (n >= bites) return;
       bite(++n);
+      progress(dish);
       sfx.pop();
       tone(180, 0.1, 'trommel', 0.4);
       animate(eater, 'hop');
@@ -358,24 +338,24 @@ export async function feast(ctx: Ctx, guest: string, dish: HTMLElement, bites: n
   else if (ctx.alive) ctx.finish();
 }
 
-/** Karten zur Auswahl, etwa Farben. Liefert den gewählten Platz. */
-export function pickOne(aside: HTMLElement, options: { html: string; label: string }[], right?: number): Promise<number> {
+/** Eines aus der Schale aussuchen und auf `onto` ziehen, etwa die Creme auf die Torte. Liefert den gewählten Platz. */
+export function pickOne(aside: HTMLElement, options: { html: string; label: string }[], onto: HTMLElement, right?: number): Promise<number> {
   return new Promise((resolve) => {
     let done = false;
     aside.replaceChildren(h('div', { class: 'toppings', style: `--k:${columns(options.length)}` }, ...options.map((o, i) => {
       const b = h('button', { class: 'topping', 'aria-label': o.label, 'data-next': i === (right ?? 0), html: o.html });
-      b.addEventListener('click', () => {
+      aim(b, () => ({ kind: 'drag', from: b, to: [onto] }));
+      carry(b, { to: () => onto, start: () => sfx.tap(), drop() {
         if (done) return;
         if (right !== undefined && i !== right) {
           sfx.hmm();
           return animate(b, 'nope');
         }
         done = true;
-        b.classList.add('on');
         b.removeAttribute('data-next');
         sfx.good();
         resolve(i);
-      });
+      } });
       return b;
     })));
   });

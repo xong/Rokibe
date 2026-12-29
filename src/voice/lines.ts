@@ -33,10 +33,10 @@ const FIXED = [
   'Schluss für heute! Kibi ist müde und schläft jetzt. Bis morgen!', 'Ende der Geschichte!',
   // Spiele
   BUBBLE_LINES.alle(), BUBBLE_LINES.zahl(), 'Hör gut zu!', 'Tippe die Tiere an und hör gut zu!', 'Wer versteckt sich da? Und wer ist das?', 'Pass gut auf!',
-  'Hier macht alles Musik. Tippe auf die Blumen!', 'Wo sind mehr?', 'Welche Form passt in welches Loch? Geschafft!', 'Klein, mittel oder groß? Welche passt wohin?',
-  'Die Tiere haben Hunger. Was frisst wer?', 'Die Tiere haben großen Hunger. Gib jedem so viel, wie es möchte!', 'Mmh, lecker! Jetzt sind alle satt!',
-  'Räum auf! Jede Farbe hat ihre Kiste.', 'Was gehört in welche Kiste?', 'Schau genau! Farbe und Ding müssen passen.', 'Alles aufgeräumt!',
-  'Was ziehen wir an? Das passt heute nicht.', 'Setz das Bild zusammen!', 'Das Bild ist fertig!', 'Zu wem gehört welcher Schatten? Alle gefunden!', 'Wer wirft diesen Schatten?',
+  'Hier macht alles Musik. Tippe auf die Blumen!', 'Wo sind mehr?', 'Schieb jede Form in ihr Loch! Geschafft!', 'Klein, mittel oder groß?',
+  'Die Tiere haben Hunger. Schieb jedem sein Futter hin!', 'Die Tiere haben großen Hunger. Gib jedem so viel, wie es möchte!', 'Mmh, lecker! Jetzt sind alle satt!',
+  'Räum auf! Schieb jede Farbe in ihre Kiste!', 'Schieb alles in die richtige Kiste!', 'Schau genau! Farbe und Ding müssen passen.', 'Alles aufgeräumt!',
+  'Was ziehen wir an? Schieb es auf das Kind! Das passt heute nicht.', 'Schieb die Teile an ihren Platz!', 'Das Bild ist fertig!', 'Schieb jedes Bild auf seinen Schatten! Alle gefunden!', 'Wer wirft diesen Schatten?',
   'Finde immer zwei gleiche Bilder!', 'Schau genau hin! Auch die Farbe muss stimmen.', 'Finde zu jedem Bild den Schatten!', 'Finde zu jeder Zahl die Sterne!', 'Alle Paare gefunden!',
   'Hör zu und spiel es nach!', 'Hör noch einmal zu!', 'Du hast alles nachgespielt!', 'Finde zwei Karten, die gleich klingen!',
   'Finde immer zwei Bilder, die sich reimen!', 'Das reimt sich! Was reimt sich nicht?', 'Was fehlt hier?', 'Was kommt als Nächstes?',
@@ -53,7 +53,7 @@ const FIXED = [
   CATCH_LINES.all(), DOT_LINES.start, 'Alles gefunden!',
   // Musik, Sticker
   'Welches Lied möchtest du hören?', 'Schön gesungen!', 'Zeig mir deine Hände und mach mit!', 'Puh! Jetzt atmen wir tief ein. Und wieder aus.', 'Blitzeblank! Jetzt ausspucken.',
-  'So klingen Wörter in anderen Sprachen!', 'Tippe auf einen Sticker und schieb ihn, wohin du magst!', 'Hier sammelst du Sticker. Spiel etwas, dann bekommst du einen!',
+  'So klingen Wörter in anderen Sprachen!', 'Schieb die Sticker auf das Bild, wohin du magst!', 'Hier sammelst du Sticker. Spiel etwas, dann bekommst du einen!',
 ];
 
 function* speech(): Generator<string> {
