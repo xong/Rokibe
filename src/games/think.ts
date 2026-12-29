@@ -3,6 +3,7 @@ import { birdSvg } from '../art/bird';
 import { ANIMALS } from '../art/animals';
 import { acc, accTint, art, cap, COLORS, heap, nom, named, nomTint, PAINTABLE, TINT_IDS, type Tint } from '../art/things';
 import { background, type BackgroundId } from '../art/scenes';
+import { aim } from '../core/coach';
 import { freq, playMelody, melody, sfx, tone } from '../core/audio';
 import { animate, h, pick, rnd, sample, shuffle } from '../core/dom';
 import { ramp, variant } from '../core/steps';
@@ -387,7 +388,9 @@ const labyrinth: Activity = {
       cells.forEach((c) => c.removeAttribute('data-next'));
       if (done) return;
       const paths = (stars.size ? [...stars] : [goal]).map((to) => route(maze, here, to)).filter((p) => p.length).sort((a, b) => a.length - b.length);
-      cells[paths[0]?.[0] ?? here]!.setAttribute('data-next', '');
+      const next = cells[paths[0]?.[0] ?? here]!;
+      next.setAttribute('data-next', '');
+      aim(next, () => ({ kind: 'trace', from: kibi, to: (paths[0] ?? []).slice(0, 4).map((c) => cells[c]) }));
     };
     const go = (cell: number) => {
       if (done || !maze.open[here]!.has(cell)) return;
@@ -409,7 +412,10 @@ const labyrinth: Activity = {
     };
     const follow = (e: PointerEvent) => {
       const cell = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('.cell');
-      if (cell) go(Number(cell.dataset.cell));
+      if (!cell) return;
+      // Schnelle Finger überspringen Felder: Kibi läuft kurze Stücke von selbst nach. Durch Wände geht es dabei nie.
+      const path = route(maze, here, Number(cell.dataset.cell));
+      if (path.length <= 2) path.forEach(go);
     };
     board.addEventListener('pointerdown', (e) => {
       board.setPointerCapture(e.pointerId);

@@ -6,6 +6,7 @@ Spiele und Geschichten für Kinder ab 2 Jahren, für iPhone, iPad und Android. K
 
 - **Spiele:** Seifenblasen, Wer macht Muh?, Kuckuck!, Klangwiese, Zählen, Formen, Tiere füttern, Aufräumen, Anziehen, Puzzle, Schattenraten, Ausmalbilder, Malen und Stempeln, Memory, Hören und Merken, Wimmelbild, Reimpaare, Muster, Labyrinth, Korb fangen, Unterschiede finden, Punkte verbinden. Die Auswahl richtet sich nach dem Alter.
 - **Backen und mehr:** Pizza, Torten und Plätzchen backen, Eisdiele, Friseur, Tierarzt, Autowäsche, Garten.
+- **Bedienung:** Antippen und Schieben führen überall zum Ziel, auch ungenau oder mit dem Daumen auf dem Bild. Zögert ein Kind oder liegt es mehrmals daneben, macht Kibis Zeigehand den nächsten Handgriff vor. In den ersten drei Runden eines Spiels geschieht das gleich zu Beginn, ebenso beim Antippen von Kibi.
 - **Level:** 26 Spiele haben je 30 Level. Sie werden langsam schwerer und wechseln zwischen mehreren Aufgabenarten. Alle fünf Level gibt es einen Sticker. Die grüne Zahl im Spiel öffnet die Levelkarte.
 - **Geschichten:** Vorlesen, Mitmachen, Entscheiden, Gute Nacht, eine Geschichte mit dem Namen des Kindes und Alltagsthemen. Eltern können jede Seite selbst einsprechen oder eigene Geschichten aufnehmen.
 - **Musik und mehr:** Kinderlieder, Fingerspiele, Bewegungspause, Zahnputz-Timer, Wörter in sechs Sprachen, Stickeralbum, Jahreszeiten.

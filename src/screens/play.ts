@@ -1,6 +1,7 @@
 import type { Activity, Ctx } from '../core/activity';
 import { art } from '../art/things';
 import { sfx } from '../core/audio';
+import { aimOf, COACH_LINES, demonstrate, type Gesture } from '../core/coach';
 import { h, pick } from '../core/dom';
 import { hush, onSpeech, say } from '../core/speech';
 import { BONUS_EVERY, nextStep, stepAfter, stepDone, STEPS } from '../core/steps';
@@ -11,7 +12,11 @@ import { CHEERS, stickerLine } from './cheers';
 import { levelMap, levelPath } from './levels';
 import { ICONS, kibi, show } from './shell';
 
-const HINT_AFTER = 9000;
+/** Zögert das Kind so lange, zeigt Kibis Hand den nächsten Handgriff. */
+const HINT_AFTER = 7000;
+/** In den ersten Runden eines Spiels wird jeder neue Handgriff gleich zu Beginn vorgemacht. */
+const SHOW_AFTER = 2000;
+const NEW_ROUNDS = 3;
 
 /** Meldet der laufenden Aktivität, dass Spielzeit oder Runde vorbei sind. */
 let announceEnd: (() => void) | null = null;
@@ -73,6 +78,8 @@ export function play(activity: Activity, goHome: () => void, level?: number): vo
     finish(o = {}) {
       if (finished || !alive) return;
       finished = true;
+      coachOff();
+      p.known[activity.id] = (p.known[activity.id] ?? 0) + 1;
       if (o.calm) {
         end();
         return goHome();
@@ -83,7 +90,11 @@ export function play(activity: Activity, goHome: () => void, level?: number): vo
       else levelUp();
     },
   };
-  const repeat = () => ctx.say(spoken, options);
+  const repeat = () => {
+    const done = ctx.say(spoken, options);
+    if (coached) coach();
+    return done;
+  };
 
   onSpeech((text) => {
     bird.dataset.mood = text ? 'spricht' : 'ruhig';
@@ -91,17 +102,67 @@ export function play(activity: Activity, goHome: () => void, level?: number): vo
     bubble.classList.toggle('on', !!text);
   });
 
-  // Nach einer Pause wackelt das, was als Nächstes dran ist.
+  // Geschichten und Lieder haben eigene Zeichen, dort wackelt nur das nächste Ding.
+  const coached = activity.category === 'spiele' || activity.category === 'rollen';
+  const fresh = (p.known[activity.id] ?? 0) < NEW_ROUNDS;
+  const shown = new Set<Gesture>();
+  let coachOff = () => {};
+  let quiet = 0; // Vorführungen, seit das Kind zuletzt etwas getan hat
+  let told = 0;
+  let misses = 0;
+  let lastNext: Element | null = null;
   let lastTouch = performance.now();
+  const nextThing = () => [...stage.querySelectorAll('[data-next]')].find((el) => {
+    const r = el.getBoundingClientRect();
+    return r.width && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
+  });
+  const coach = () => {
+    const el = nextThing();
+    if (!el || finished || !alive) return;
+    coachOff();
+    coachOff = demonstrate(screen, el);
+    shown.add(aimOf(el).kind);
+    misses = 0;
+    lastTouch = performance.now();
+    // Das passende Verb dazu, aber nie Kibi ins Wort fallen und nicht nerven.
+    if (bird.dataset.mood !== 'spricht' && told < 3) {
+      told++;
+      void say(COACH_LINES[aimOf(el).kind]);
+    }
+  };
   const touched = () => {
     lastTouch = performance.now();
+    quiet = 0;
+    coachOff();
     stage.querySelectorAll('.hint').forEach((el) => el.classList.remove('hint'));
   };
   screen.addEventListener('pointerdown', touched, { capture: true });
   screen.addEventListener('pointermove', (e) => e.buttons && touched(), { capture: true });
   const hintTimer = setInterval(() => {
-    if (!finished && performance.now() - lastTouch > HINT_AFTER) stage.querySelector('[data-next]')?.classList.add('hint');
-  }, 1000);
+    if (finished) return;
+    const next = nextThing();
+    if (!next) return;
+    if (next !== lastNext) misses = 0;
+    lastNext = next;
+    const { kind } = aimOf(next);
+    const idle = performance.now() - lastTouch;
+    // Rätsel verraten die Lösung nicht gleich, neue Handgriffe sind kein Rätsel.
+    const early = coached && fresh && !shown.has(kind) && (kind !== 'tap' || activity.category === 'rollen');
+    if (idle < (early ? SHOW_AFTER : HINT_AFTER)) return;
+    next.classList.add('hint');
+    if (coached && quiet < 4) {
+      quiet++;
+      coach();
+    }
+  }, 500);
+  // Mehrmals daneben getippt: nicht warten, sondern gleich helfen.
+  screen.addEventListener('miss', () => {
+    if (coached && ++misses >= (fresh ? 2 : 3)) {
+      misses = 0;
+      later(coach, 700);
+    }
+  });
+  screen.addEventListener('showme', () => coached && later(coach, 60));
 
   homeButton.addEventListener('click', () => {
     sfx.tap();

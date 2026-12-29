@@ -35,4 +35,6 @@ export function animate(el: Element, name: string): void {
   el.classList.remove(name);
   void (el as HTMLElement).offsetWidth;
   el.classList.add(name);
+  // Kopfschütteln heißt überall „falsch“. Häuft sich das, hilft Kibis Zeigehand.
+  if (name === 'nope') el.dispatchEvent(new CustomEvent('miss', { bubbles: true }));
 }

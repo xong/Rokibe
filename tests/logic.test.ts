@@ -10,7 +10,7 @@ import { makeMaze, route } from '../src/games/maze';
 
 const kid = (over: Partial<Profile> = {}): Profile => ({
   id: 'a', name: '', age: 3, animal: 'hase', limitMin: 20, extraMin: 0, usedDay: '2026-1-1', usedMs: 0,
-  stickers: [], placed: [], showAll: false, progress: {}, allLevels: false, colored: {}, ...over,
+  stickers: [], placed: [], showAll: false, progress: {}, known: {}, allLevels: false, colored: {}, ...over,
 });
 
 describe('Ecken-Geste (wie in Romevi)', () => {

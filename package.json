@@ -1,6 +1,6 @@
 {
   "name": "rokibe",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -13,6 +13,7 @@
     "build": "tsc --noEmit && vite build",
     "sync": "npm run build && cap sync",
     "e2e": "node tests/e2e.mjs",
+    "touch": "node tests/touch.mjs",
     "voice-lines": "node tools/voice-lines.mjs"
   },
   "dependencies": {

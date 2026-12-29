@@ -682,3 +682,49 @@ summary { font-weight: 700; padding: 9px 0; cursor: pointer; }
 @container (orientation: portrait) { .garage { background: linear-gradient(#e3eef3 0 50%, #c3cdd3 50%); } .gardenbox { background: linear-gradient(#cfeef6 0 9%, #a9dc8c 9%); } }
 @container (orientation: portrait) { .kitchen { position: relative; } .aside > .ready { position: absolute; right: 2cqmin; top: calc(53cqh - 17cqmin); z-index: 5; } }
 @media (orientation: landscape) { .pad .label { font-size: clamp(11px, min(3.1vmin, 1.75vw), 24px); } }
+
+/* Kibis Zeigehand */
+.coach { position: absolute; inset: 0; z-index: 25; pointer-events: none; overflow: hidden; }
+.hand { position: absolute; aspect-ratio: 100 / 120; filter: drop-shadow(0 4px 5px rgb(34 56 74 / 0.4)); }
+.hand > svg { transform-origin: 43% 4%; }
+.twin { animation: none !important; pointer-events: none; }
+.twin.topping { background: none; box-shadow: none; }
+.ripple { position: absolute; left: -5vmin; top: -5vmin; width: 10vmin; height: 10vmin; }
+.ripple::before { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 1.2vmin solid var(--orange); opacity: 0; animation: touchring 1.3s ease-out 2; }
+@keyframes touchring { 0%, 42% { transform: scale(0.3); opacity: 0; } 46% { opacity: 1; } 85%, 100% { transform: scale(1.7); opacity: 0; } }
+
+/* Hat das Kind etwas in der Hand, leuchten die Plätze, zu denen es passen könnte. */
+.calling { animation: calling 0.8s ease-in-out infinite alternate; }
+.hole.calling, .eater.calling, .box.calling, .doll.calling, .ill.calling, .dish.calling { filter: drop-shadow(0 0 1cqmin #fff) drop-shadow(0 0 1.6cqmin var(--orange)); }
+.slot.calling { box-shadow: inset 0 0 0 1cqmin var(--orange); opacity: 0.5; }
+.dish.calling, .doll.calling { animation: none; }
+@keyframes calling { to { scale: 1.07; } }
+
+/* Was in der Schale liegt, lädt zum Anfassen ein: Es kommt nacheinander hereingehüpft. */
+.tray > .drag, .toppings > .topping { animation: offer 0.45s cubic-bezier(0.3, 1.6, 0.6, 1) both; }
+.tray > .drag:nth-child(2), .toppings > .topping:nth-child(2) { animation-delay: 0.08s; }
+.tray > .drag:nth-child(3), .toppings > .topping:nth-child(3) { animation-delay: 0.16s; }
+.tray > .drag:nth-child(n + 4), .toppings > .topping:nth-child(n + 4) { animation-delay: 0.24s; }
+.toppings > .topping.nope { animation: nope 0.4s; }
+@keyframes offer { from { transform: translateY(35%); opacity: 0; } }
+.topping.dragging > *, .paint.dragging { z-index: 20; }
+.topping.dragging { scale: 1; filter: none; }
+.topping.dragging > * { scale: 1.25; filter: drop-shadow(0 2cqmin 1.5cqmin rgb(34 56 74 / 0.25)); }
+
+/* Bestellzettel: Offenes ist kräftig, Erledigtes bekommt einen Haken. */
+.wish span { position: relative; opacity: 1; filter: none; }
+.wish .on { opacity: 1; }
+.wish .on > svg { opacity: 0.3; }
+.wish .on::after { content: ''; position: absolute; left: 34%; top: 8%; width: 32%; height: 62%; border: solid #2f8a4b; border-width: 0 0.9cqmin 0.9cqmin 0; rotate: 42deg; }
+.wish.now { background: #ffe3c7; border-radius: 2cqmin; box-shadow: 0 0 0 0.7cqmin #ffe3c7; }
+
+/* Eis nachbauen */
+.scoop.place { opacity: 0.5; }
+.scoop.place.now { opacity: 0.8; filter: drop-shadow(0 0 0.8cqmin #fff) drop-shadow(0 0 1.2cqmin var(--orange)); animation: calling 0.8s ease-in-out infinite alternate; z-index: 2; }
+.model .now { filter: drop-shadow(0 0 0.8cqmin var(--orange)) drop-shadow(0 0 0.8cqmin var(--orange)); scale: 1.18; z-index: 1; position: relative; }
+.still { cursor: grab; }
+/* Prozentwerte beim Innenabstand hingen an der Breite der Leiste und ließen im Garten das Werkzeug verschwinden. */
+.topping { padding: calc(var(--t, 17cqmin) * 0.1); }
+.bar .toppings { --t: min(21cqmin, calc(80cqw / 5)); }
+.still { --t: 21cqmin; flex: none; }
+.still.dragging { z-index: 20; }

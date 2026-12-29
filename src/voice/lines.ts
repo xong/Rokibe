@@ -14,6 +14,7 @@ import { ANIMALS } from '../art/animals';
 import { cap, nom, PAINTABLE, TINT_IDS } from '../art/things';
 import { BONUS_EVERY, STEPS } from '../core/steps';
 import { newProfile } from '../core/store';
+import { COACH_LINES } from '../core/coach';
 import { sentences } from '../core/voice';
 import { BRUSH, FINGER_LINES, introduction, LANGUAGES, MOVES, WORDS } from '../extras/music';
 import { SEASONS, STICKERS } from '../extras/places';
@@ -45,7 +46,7 @@ const FIXED = [
   'Streich zuerst die Soße auf den Teig!', 'Jetzt kommt der Käse darauf!', PIZZA_FREE, 'Ab in den Ofen! Tippe auf den Ofen.', 'Jetzt wird gebacken. Mmh, wie das duftet!', 'Ping! Fertig!',
   'Guten Appetit! Tippe und iss alles auf!', 'Such eine Creme aus!', 'Streich die Torte rundherum ein!', 'Verzier die Torte, wie du magst!', 'Steck so viele Kerzen auf die Torte!',
   'Die Kerzen brennen. Tippe sie an und puste sie aus!', 'Alle Kerzen sind aus! Herzlichen Glückwunsch!', 'Roll zuerst den Teig aus!', 'Stich die Plätzchen aus!',
-  'Jetzt kommt bunter Zuckerguss auf die Plätzchen!', ...Object.values(ICE_LINES), 'Weißt du es noch? Fang unten an!',
+  'Jetzt kommt bunter Zuckerguss auf die Plätzchen!', ICE_LINES.free, ICE_LINES.order, ICE_LINES.recall, ICE_LINES.top, ...Object.values(COACH_LINES), 'Weißt du es noch? Fang unten an!',
   // Kleine Berufe
   VET_LINES.full, VET_LINES.wrong, 'Seif alles kräftig ein!', 'Und jetzt mit Wasser abspülen!', 'Willkommen beim Friseur! Schneide, färbe und locke die Haare!',
   GARDEN_LINES.dig, GARDEN_LINES.sow, GARDEN_LINES.water, GARDEN_LINES.grow, GARDEN_LINES.pick, GARDEN_LINES.done, GARDEN_LINES.tool,
@@ -87,7 +88,7 @@ function* speech(): Generator<string> {
   for (const t of SUNDAE) yield amount(t, 1);
   for (const name of CREAM_NAMES) yield CAKE_LINES.cream(name);
   for (const n of range(9)) yield CAKE_LINES.candles(n);
-  for (const f of FLAVOURS) yield `${f[1]}!`;
+  for (const f of FLAVOURS) yield* [`${f[1]}!`, ICE_LINES.first(f[1]), ICE_LINES.next(f[1])];
   // Kleine Berufe
   for (const id of PATIENTS) yield* [VET_LINES.ill(id), VET_LINES.well(id)];
   for (const a of Object.values(AILMENTS)) yield* [a.says, a.ask, a.help];

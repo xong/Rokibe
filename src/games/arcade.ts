@@ -2,6 +2,7 @@ import type { Activity } from '../core/activity';
 import { BACKGROUNDS, type BackgroundId } from '../art/scenes';
 import { art, artInner, cap, COLORS, nom, PAINTABLE } from '../art/things';
 import { sfx, tone } from '../core/audio';
+import { aim } from '../core/coach';
 import { animate, h, pick, rnd, sample, shuffle } from '../core/dom';
 import { ramp, variant } from '../core/steps';
 import dots from './dots.json';
@@ -58,6 +59,7 @@ const catching: Activity = {
       const x = 10 + rnd(80);
       el.style.left = `${x}%`;
       field.append(el);
+      aim(el, () => ({ kind: 'slide', from: basket, to: [el] }));
       drops.push({ el, x, born: now, right });
     };
     let frame = 0;
@@ -191,6 +193,8 @@ const connect: Activity = {
     const board = h('div', { class: 'dotboard' }, line, ...marks);
     ctx.stage.append(board);
     let at = 0;
+    // Vom letzten Punkt zum nächsten, bei der Eins gleich weiter zur Zwei.
+    marks.forEach((m) => aim(m, () => ({ kind: 'trace', from: marks[at ? at - 1 : 0], to: at ? [m] : [marks[1]] })));
     const mark = () => marks.forEach((m, i) => {
       m.classList.toggle('on', i < at);
       m.toggleAttribute('data-next', i === at || (at === n && i === 0));

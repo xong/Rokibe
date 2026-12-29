@@ -2,9 +2,10 @@ import type { Activity, Ctx } from '../core/activity';
 import { CAKE, CONE, COOKIES, FLAVOURS, PIZZA, scoop, SUNDAE } from '../art/food';
 import { art, cap, COLORS } from '../art/things';
 import { sfx } from '../core/audio';
+import { aim, showMe } from '../core/coach';
 import { animate, h, pick, rnd, sample, shuffle } from '../core/dom';
 import { ramp, variant } from '../core/steps';
-import { amount, bake, CHECK, columns, decorate, feast, grid, GUESTS, guestLine, orderCard, pickOne, rub, wishText, type Point, type Topping, type Wish } from './kit';
+import { amount, bake, carry, CHECK, columns, decorate, feast, flyIn, grid, GUESTS, guestLine, orderCard, pickOne, rub, wishText, type Point, type Topping, type Wish } from './kit';
 import { NUMBERS } from './numbers';
 
 /** Wünsche werden mit den Leveln länger: mehr Zutaten, größere Mengen, mehr Ablenkung in der Schale. */
@@ -33,6 +34,11 @@ const blob = (color: string) => (g: CanvasRenderingContext2D, x: number, y: numb
   g.fill();
 };
 const dishOf = (cls: string, html: string) => h('div', { class: `dish ${cls}` }, h('div', { class: 'layer', html }));
+/** Liegt der Finger auf diesem Ding? */
+const touches = (el: Element, e: PointerEvent) => {
+  const r = el.getBoundingClientRect();
+  return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom;
+};
 const setup = (ctx: Ctx, dish: HTMLElement) => {
   const aside = h('div', { class: 'aside' });
   ctx.stage.replaceChildren(h('div', { class: 'split kitchen' }, dish, aside));
@@ -57,6 +63,7 @@ export const PIZZA_PICTURES: { text: string; parts: { id: string; at: Point }[] 
 ];
 export const PIZZA_FREE = 'Beleg die Pizza, wie du magst!';
 
+const PIZZA_SPOTS = grid(8, (x, y) => Math.hypot(x - 50, y - 50) < 34);
 const DOUGH = '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="49" fill="#d99a4e"/><circle cx="50" cy="50" r="47.500" fill="#efc27e"/><circle cx="50" cy="50" r="41" fill="#f8ddaa"/></svg>';
 const SAUCE = '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="#d9452f"/></svg>';
 const strands = (n: number, reach: number) => Array.from({ length: n }, () => {
@@ -104,10 +111,10 @@ const pizza: Activity = {
       const picture = PIZZA_PICTURES[Math.floor(step / 3) % PIZZA_PICTURES.length]!;
       const ids = [...new Set(picture.parts.map((p) => p.id))];
       const extra = sample(PIZZA.filter((t) => !ids.includes(t.id)), ramp(step, [0, 1, 2, 3]));
-      await decorate(ctx, { dish, aside, inside: inCircle(35), guides: picture.parts, wish: ids.map((id) => [id, picture.parts.filter((p) => p.id === id).length]),
+      await decorate(ctx, { dish, aside, inside: inCircle(35), spots: PIZZA_SPOTS, guides: picture.parts, wish: ids.map((id) => [id, picture.parts.filter((p) => p.id === id).length]),
         toppings: shuffle([...ids.map((id) => PIZZA.find((t) => t.id === id)!), ...extra]), text: picture.text });
-    } else if (mode === 'wunsch') await decorate(ctx, { dish, aside, inside: inCircle(35), wish, order, toppings: shown, text: wishText(wish, PIZZA) });
-    else await decorate(ctx, { dish, aside, inside: inCircle(35), toppings: sample(PIZZA, 8), text: PIZZA_FREE });
+    } else if (mode === 'wunsch') await decorate(ctx, { dish, aside, inside: inCircle(35), spots: PIZZA_SPOTS, wish, order, toppings: shown, text: wishText(wish, PIZZA) });
+    else await decorate(ctx, { dish, aside, inside: inCircle(35), spots: PIZZA_SPOTS, toppings: sample(PIZZA, 8), text: PIZZA_FREE });
     if (!ctx.alive) return;
     await bake(ctx, dish);
     if (ctx.alive) await feast(ctx, guest, dish, 6, (n) => dish.style.setProperty('--eaten', String(n)));
@@ -167,10 +174,11 @@ const torte: Activity = {
     /** Nächster Punkt auf einer Tortenschicht, mit etwas Abstand zum Rand. */
     const inside = (x: number, y: number): Point => tiers.map(([tx, ty, w, hgt]): Point => [Math.min(tx + w - 6, Math.max(tx + 6, x)), Math.min(ty + hgt - 6, Math.max(ty + 1, y))])
       .sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y))[0]!;
+    const spots = grid(7, (x, y) => inTier(x, y, 6));
     if (mode === 'wunsch') {
       const { wish, shown } = makeWish(step, CAKE, ramp(step, [3, 5, 7, 9, 11, 13]));
-      await decorate(ctx, { dish, aside, inside, wish, order: orderCard(guest, wish, CAKE), toppings: shown, text: wishText(wish, CAKE) });
-    } else await decorate(ctx, { dish, aside, inside, toppings: sample(CAKE, 8), text: 'Verzier die Torte, wie du magst!' });
+      await decorate(ctx, { dish, aside, inside, spots, wish, order: orderCard(guest, wish, CAKE), toppings: shown, text: wishText(wish, CAKE) });
+    } else await decorate(ctx, { dish, aside, inside, spots, toppings: sample(CAKE, 8), text: 'Verzier die Torte, wie du magst!' });
     if (!ctx.alive) return;
 
     if (mode === 'geburtstag') {
@@ -248,8 +256,8 @@ const cookies: Activity = {
     };
     const { wish, shown } = makeWish(step, COOKIES, ramp(step, [3, 5, 6, 8, 9]));
     const fitting = limit(wish, 9);
-    if (mode === 'wunsch') await decorate(ctx, { dish, aside, inside, wish: fitting, order: orderCard(guest, fitting, COOKIES), toppings: shown, text: `Stich die Plätzchen aus! ${wishText(fitting, COOKIES)}` });
-    else await decorate(ctx, { dish, aside, inside, toppings: sample(COOKIES, 6), text: 'Stich die Plätzchen aus!', min: 4, max: 9 });
+    if (mode === 'wunsch') await decorate(ctx, { dish, aside, inside, spots: [...slots], wish: fitting, order: orderCard(guest, fitting, COOKIES), toppings: shown, text: `Stich die Plätzchen aus! ${wishText(fitting, COOKIES)}` });
+    else await decorate(ctx, { dish, aside, inside, spots: [...slots], toppings: sample(COOKIES, 6), text: 'Stich die Plätzchen aus!', min: 4, max: 9 });
     if (!ctx.alive) return;
     dough.remove();
     dish.firstElementChild!.innerHTML = SHEET;
@@ -264,14 +272,19 @@ const cookies: Activity = {
     if (!pots.includes(color)) color = pots[0]!;
     side.append(h('div', { class: 'toppings', style: '--k:3' }, ...pots.map((c) => {
       const b = h('button', { class: `topping pot${c === color ? ' on' : ''}`, 'aria-label': 'Zuckerguss', html: `<svg class="art" viewBox="0 0 100 100"><path d="M8 40 H92 Q88 92 50 92 Q12 92 8 40 Z" fill="#fff" stroke="#cfdbe2" stroke-width="4"/><ellipse cx="50" cy="40" rx="42" ry="15" fill="${c}" stroke="#cfdbe2" stroke-width="4"/></svg>` });
-      b.addEventListener('click', () => {
-        color = c;
-        side.querySelector('.on')?.classList.remove('on');
-        b.classList.add('on');
-        sfx.tap();
+      carry(b, {
+        start() {
+          color = c;
+          side.querySelector('.on')?.classList.remove('on');
+          b.classList.add('on');
+          sfx.tap();
+        },
+        // Wer den Topf über die Plätzchen zieht, bestreicht sie gleich.
+        over: (e) => ice?.(baked.find((k) => touches(k, e))),
       });
       return b;
     })));
+    let ice: ((b?: HTMLElement) => void) | null = null;
     void ctx.say('Jetzt kommt bunter Zuckerguss auf die Plätzchen!');
     dish.classList.add('icingtime');
     await new Promise<void>((resolve) => {
@@ -284,12 +297,14 @@ const cookies: Activity = {
         [...baked, ready].forEach((b) => b.toggleAttribute('data-next', b === (next ?? ready)));
         ready.hidden = !!next;
       };
-      baked.forEach((b) => b.addEventListener('pointerdown', () => {
+      ice = (b) => {
+        if (!b || b.style.getPropertyValue('--ice') === color) return;
         b.style.setProperty('--ice', color);
         animate(b, 'hop');
         sfx.pop();
         mark();
-      }));
+      };
+      baked.forEach((b) => b.addEventListener('pointerdown', () => ice!(b)));
       mark();
     });
     dish.classList.remove('icingtime');
@@ -311,7 +326,12 @@ export function limit(wish: Wish, max: number): Wish {
 
 /* ---------- Eisdiele ---------- */
 
-export const ICE_LINES = { free: 'Bau dir ein großes Eis!', order: 'Fang unten an!', recall: 'Merk dir das Eis gut!', top: 'Was kommt oben drauf?' };
+export const ICE_LINES = {
+  free: 'Bau dir ein großes Eis!', order: 'Bau das Eis genauso nach!', recall: 'Merk dir das Eis gut!', top: 'Was kommt oben drauf?',
+  first: (name: string) => `Fang unten an! Zuerst kommt ${name}!`, next: (name: string) => `Jetzt kommt ${name}!`,
+};
+/** Leerer Platz für eine Kugel, ohne die Sorte zu verraten. */
+const BLANK = '<svg class="art" viewBox="0 0 100 80"><path d="M8 58 C4 20 28 2 50 2 C72 2 96 20 92 58 Q88 72 76 64 Q68 78 56 66 Q46 80 36 66 Q24 76 18 64 Q10 70 8 58 Z" fill="#fff" stroke="#8fa6b5" stroke-width="4" stroke-dasharray="9 7"/></svg>';
 
 const icecream: Activity = {
   id: 'eisdiele', title: 'Eisdiele', category: 'rollen', pack: 'backstube', icon: art('eis'), steps: true,
@@ -320,61 +340,87 @@ const icecream: Activity = {
     const guest = pick(GUESTS);
     const mode = variant(step, 3, step < 12 ? (['frei', 'wunsch'] as const) : (['wunsch', 'frei', 'merken'] as const));
     const height = ramp(step, [2, 3, 3, 4, 4, 5]);
-    const flavours = sample(FLAVOURS, ramp(step, [3, 4, 5, 6, 8]));
+    // Vanille und Zitrone sehen sich zu ähnlich, deshalb kommt immer nur eine davon vor.
+    const without = pick(['vanille', 'zitrone']);
+    const flavours = sample(FLAVOURS.filter((f) => f[0] !== without), ramp(step, [3, 4, 5, 6, 7]));
     const wanted = Array.from({ length: height }, () => pick(flavours));
+    const max = mode === 'frei' ? 6 : height;
+    // Anfangs liegen blasse Kugeln in der richtigen Farbe schon auf der Waffel. Später zeigt nur noch der Zettel die Sorten.
+    const card = mode === 'wunsch' && step >= 16;
     const stack = h('div', { class: 'scoops' });
     const dish = h('div', { class: 'dish icecream' }, stack, h('div', { class: 'cone', html: CONE }));
     const aside = setup(ctx, dish);
     const ready = h('button', { class: 'round ready', 'aria-label': 'Fertig', html: CHECK });
     ready.hidden = true;
-    const model = mode === 'frei' ? null : h('div', { class: 'order' }, h('span', { class: 'guest', html: art(guest) }),
-      h('div', { class: 'model' }, ...wanted.map((f) => h('span', { html: scoop(f[2], f[3]) })), h('span', { class: 'cone', html: CONE })));
+    const model = card ? h('div', { class: 'order' }, h('span', { class: 'guest', html: art(guest) }),
+      h('div', { class: 'model' }, ...wanted.map((f) => h('span', { html: scoop(f[2], f[3]) })), h('span', { class: 'cone', html: CONE }))) : null;
+    const place = (html: string) => h('span', { class: 'scoop place', html });
+    const colored = (i: number) => scoop(wanted[i]![2], wanted[i]![3]);
+    const places = mode === 'frei' ? [] : wanted.map((_, i) => place(card ? BLANK : colored(i)));
+    stack.append(...(mode === 'frei' ? [place(BLANK)] : places));
+    stack.style.setProperty('--n', String(max));
     const buttons = flavours.map((f) => h('button', { class: 'topping', 'aria-label': f[1], html: scoop(f[2], f[3]) }));
-    const text = mode === 'frei' ? ICE_LINES.free : `${mode === 'merken' ? ICE_LINES.recall : ICE_LINES.order} ${wanted.map((f) => `${f[1]}!`).join(' ')}`;
     aside.replaceChildren(...[model ?? h('div', { class: 'diner small', html: art(guest) }), h('div', { class: 'toppings', style: `--k:${columns(flavours.length)}` }, ...buttons), ready].filter((x) => !!x));
 
     let n = 0;
     let open = mode !== 'merken';
+    const nextPlace = () => stack.querySelector<HTMLElement>('.place');
     const mark = () => {
-      const next = !open ? null : mode === 'frei' ? (n < 2 ? buttons[0] : ready) : n < height ? buttons[flavours.indexOf(wanted[n]!)] : null;
+      const next = !open ? null : mode === 'frei' ? (n < 2 ? buttons[n % buttons.length] : ready) : n < height ? buttons[flavours.indexOf(wanted[n]!)] : null;
       [...buttons, ready].forEach((b) => b.toggleAttribute('data-next', b === next));
+      stack.querySelectorAll('.place').forEach((g) => g.classList.toggle('now', open && g === nextPlace()));
+      model?.querySelectorAll('.model > span').forEach((s, i) => s.classList.toggle('now', i === n));
     };
     mark();
-    if (mode === 'merken') void ctx.say(`${guestLine(guest, 'ein Eis')} ${text}`).then(async () => {
-      if (!(await ctx.wait(900))) return;
-      model!.classList.add('hidden');
+    const hide = () => places.forEach((g) => (g.innerHTML = BLANK));
+    const hello = guestLine(guest, 'ein Eis');
+    if (mode === 'merken') void ctx.say(`${hello} ${ICE_LINES.recall}`).then(async () => {
+      if (!(await ctx.wait(1800))) return;
+      hide();
       open = true;
       mark();
       void ctx.say('Weißt du es noch? Fang unten an!');
     });
-    else void ctx.say(`${guestLine(guest, 'ein Eis')} ${text}`);
+    else void ctx.say(`${hello} ${mode === 'frei' ? ICE_LINES.free : `${ICE_LINES.order} ${ICE_LINES.first(wanted[0]![1])}`}`);
 
     await new Promise<void>((resolve) => {
-      ready.addEventListener('click', () => resolve());
-      buttons.forEach((b, i) => b.addEventListener('click', () => {
-        const f = flavours[i]!;
-        const max = mode === 'frei' ? 6 : height;
+      const give = (i: number) => {
+        const [b, f] = [buttons[i]!, flavours[i]!];
         if (!open || n >= max) return;
+        const spot = nextPlace()!;
         if (mode !== 'frei' && f !== wanted[n]) {
           sfx.hmm();
           animate(b, 'nope');
+          animate(spot, 'hop');
           if (mode === 'merken') { // kurz spicken
-            model!.classList.remove('hidden');
-            ctx.later(() => model!.classList.add('hidden'), 2500);
+            spot.innerHTML = colored(n);
+            ctx.later(() => spot.classList.contains('place') && (spot.innerHTML = BLANK), 2500);
           }
-          return void ctx.say(`${wanted[n]![1]}!`);
+          return void ctx.say(ICE_LINES.next(wanted[n]![1]));
         }
-        stack.append(h('span', { class: 'scoop landing', html: scoop(f[2], f[3]) }));
-        stack.style.setProperty('--n', String(++n));
+        // Aus dem blassen Platz wird die echte Kugel.
+        spot.innerHTML = scoop(f[2], f[3]);
+        spot.classList.remove('place', 'now');
+        flyIn(spot, b);
         sfx.pop();
+        n++;
+        if (mode === 'frei' && n < max) stack.append(place(BLANK));
         mark();
-        const spoken = ctx.say(`${f[1]}!`);
+        const follow = mode === 'wunsch' && n < height ? ` ${ICE_LINES.next(wanted[n]![1])}` : '';
+        const spoken = ctx.say(`${f[1]}!${follow}`);
         if (mode === 'frei') ready.hidden = n < 2;
         if (n === max) void spoken.then(() => ctx.wait(400)).then(() => ctx.alive && resolve());
-      }));
+      };
+      ready.addEventListener('click', () => resolve());
+      // Antippen oder irgendwohin ziehen: Die Kugel landet immer auf der Waffel.
+      buttons.forEach((b, i) => {
+        aim(b, () => ({ kind: 'drag', from: b, to: [nextPlace()] }));
+        carry(b, { start: () => sfx.tap(), tap: () => give(i), drop: () => give(i) });
+      });
+      dish.addEventListener('pointerdown', () => open && showMe(dish));
     });
     if (!ctx.alive) return;
-    model?.classList.remove('hidden');
+    stack.querySelectorAll('.place').forEach((g) => g.remove());
 
     // Zum Schluss noch etwas Schönes obendrauf.
     void ctx.say(ICE_LINES.top);

@@ -20,6 +20,8 @@ export interface Profile {
   showAll: boolean;
   /** Höchstes geschafftes Level je Spiel. */
   progress: Record<string, number>;
+  /** Wie oft das Kind jedes Spiel schon beendet hat. Am Anfang zeigt Kibi mehr. */
+  known: Record<string, number>;
   /** Von den Eltern freigegeben: Alle Level sind wählbar. */
   allLevels: boolean;
   /** Farben der Ausmalbilder: je Motiv eine Farbe pro Fläche. */
@@ -42,7 +44,7 @@ export function newProfile(): Profile {
   return {
     id: Math.random().toString(36).slice(2, 10),
     name: '', age: 3, animal: 'hase', limitMin: 20, extraMin: 0,
-    usedDay: '', usedMs: 0, stickers: [], placed: [], showAll: false, progress: {}, allLevels: false, colored: {},
+    usedDay: '', usedMs: 0, stickers: [], placed: [], showAll: false, progress: {}, known: {}, allLevels: false, colored: {},
   };
 }
 

@@ -5,6 +5,7 @@ import { suspendAudio, unlockAudio } from './core/audio';
 import { watchKidMode } from './core/kidMode';
 import { dayKey, PlayClock, rollDay } from './core/playTime';
 import { hush } from './core/speech';
+import { forgivingTaps } from './core/tap';
 import { loadVoice } from './core/voice';
 import { profile, save, state } from './core/store';
 import { addTurnTime, whatNext } from './core/turns';
@@ -14,6 +15,7 @@ import { parents, welcome } from './screens/parents';
 import { notifyTimeUp } from './screens/play';
 
 unlockAudio();
+forgivingTaps();
 void loadVoice();
 setParentScreen(parents);
 watchKidMode(parents);

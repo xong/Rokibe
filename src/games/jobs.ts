@@ -2,10 +2,11 @@ import type { Activity } from '../core/activity';
 import { VEHICLES, vehicle } from '../art/vehicles';
 import { art, artInner, cap, COLORS, nom, TINT_IDS, TINTS, type Tint } from '../art/things';
 import { sfx, tone } from '../core/audio';
+import { aim, showMe } from '../core/coach';
 import { animate, h, pick, rnd, sample, shuffle } from '../core/dom';
 import { dragAndDrop } from '../core/drag';
 import { ramp, variant } from '../core/steps';
-import { grid, pickOne, rub, type Point } from './kit';
+import { carry, grid, pickOne, rub, type Point } from './kit';
 import { NUMBERS } from './numbers';
 
 const L = 'fill="none" stroke-linecap="round" stroke-linejoin="round"';
@@ -255,12 +256,30 @@ const garden: Activity = {
       const mark = () => beds.forEach((b, i) => b.toggleAttribute('data-next', i === counts.findIndex((c) => c < times)));
       mark();
       const off = new AbortController();
-      await new Promise<void>((resolve) => beds.forEach((b, i) => b.addEventListener('pointerdown', () => {
-        if (counts[i]! >= times) return;
-        act(b, ++counts[i]!);
-        mark();
-        if (counts.every((c) => c >= times)) resolve();
-      }, { signal: off.signal })));
+      const held = bar.querySelector<HTMLElement>('.topping.on');
+      await new Promise<void>((resolve) => {
+        const work = (i: number) => {
+          if (off.signal.aborted || i < 0 || counts[i]! >= times) return;
+          act(beds[i]!, ++counts[i]!);
+          mark();
+          if (counts.every((c) => c >= times)) resolve();
+        };
+        beds.forEach((b, i) => {
+          b.addEventListener('pointerdown', () => work(i), { signal: off.signal });
+          // Die Hand nimmt das Werkzeug und trägt es zum Beet.
+          aim(b, () => (held?.isConnected ? { kind: 'drag', from: held, to: [b] } : { kind: 'tap' }));
+        });
+        // Das Werkzeug lässt sich auch über die Beete ziehen, jedes berührte Beet zählt einmal.
+        let above = -1;
+        if (held) carry(held, { over(e) {
+          const now = beds.findIndex((b) => {
+            const r = b.getBoundingClientRect();
+            return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom;
+          });
+          if (now !== above) work(now);
+          above = now;
+        } });
+      });
       off.abort();
       await ctx.wait(700);
     };
@@ -347,6 +366,7 @@ const salon: Activity = {
     type Tool = 'schere' | 'wuchs' | 'locken' | 'farbe';
     let tool: Tool = 'schere';
     let color = HAIR_COLORS[0]!;
+    let cutOnce = false;
 
     const seat = () => {
       const who = CUSTOMERS[at]!;
@@ -411,6 +431,10 @@ const salon: Activity = {
         });
         if (Math.hypot(x - 100, y - 76) < 24 && tool === 'farbe') cap2.setAttribute('fill', color);
         else if (tool === 'farbe' && hit) top();
+        if (hit) {
+          cutOnce = true;
+          head.removeAttribute('data-next');
+        }
         if (hit && performance.now() - snip > 120) {
           snip = performance.now();
           if (tool === 'schere') tone(2400, 0.05, 'rassel', 0.25);
@@ -421,9 +445,10 @@ const salon: Activity = {
       let curl = true;
       head.addEventListener('pointerdown', (e) => {
         head.setPointerCapture(e.pointerId);
-        // Noch einmal mit dem Lockenstab macht das Haar wieder glatt.
+                // Noch einmal mit dem Lockenstab macht das Haar wieder glatt.
         curl = !strands.some((s) => s.curly) || strands.filter((s) => s.curly).length < STRANDS / 2;
         work(e);
+        if (!cutOnce) showMe(head); // ins Gesicht getippt
       });
       head.addEventListener('pointermove', (e) => e.buttons && work(e));
 
@@ -435,13 +460,15 @@ const salon: Activity = {
       };
       const button = (html: string, label: string, tap: (el: HTMLElement) => void, cls = '') => {
         const b = h('button', { class: `topping ${cls}`, 'aria-label': label, html });
-        b.addEventListener('click', () => tap(b));
+        // Schere und Farbe lassen sich auch direkt ins Haar ziehen.
+        if (cls.includes('tool') || cls.includes('dye')) carry(b, { start: () => tap(b), over: work });
+        else b.addEventListener('click', () => tap(b));
         return b;
       };
       const bar = h('div', { class: 'toppings salonbar', style: '--k:8' },
-        button(icon.schere, 'Schere', (b) => choose(b, 'schere'), tool === 'schere' ? 'on' : ''),
-        button(icon.wuchs, 'Haarwuchsmittel', (b) => choose(b, 'wuchs'), tool === 'wuchs' ? 'on' : ''),
-        button(icon.locken, 'Lockenstab', (b) => choose(b, 'locken'), tool === 'locken' ? 'on' : ''),
+        button(icon.schere, 'Schere', (b) => choose(b, 'schere'), `tool${tool === 'schere' ? ' on' : ''}`),
+        button(icon.wuchs, 'Haarwuchsmittel', (b) => choose(b, 'wuchs'), `tool${tool === 'wuchs' ? ' on' : ''}`),
+        button(icon.locken, 'Lockenstab', (b) => choose(b, 'locken'), `tool${tool === 'locken' ? ' on' : ''}`),
         ...HAIR_COLORS.map((c) => button('', 'Haarfarbe', (b) => choose(b, 'farbe', c), `dye${tool === 'farbe' && c === color ? ' on' : ''}`)),
         ...Object.entries(EXTRAS).map(([id, inner]) => button(`<svg class="art" viewBox="${id === 'brille' ? '60 90 80 44' : id === 'blume' ? '114 52 44 44' : '54 8 92 62'}">${inner}</svg>`, id, (b) => {
           if (worn.has(id)) worn.delete(id);
@@ -456,6 +483,9 @@ const salon: Activity = {
           seat();
         }, 'nextone'));
       bar.querySelectorAll<HTMLElement>('.dye').forEach((b, i) => (b.style.background = HAIR_COLORS[i]!));
+      // Zu Beginn zeigt die Hand, dass die Schere ins Haar gehört.
+      head.toggleAttribute('data-next', !cutOnce);
+      aim(head, () => ({ kind: 'drag', from: bar.querySelector('.tool.on, .dye.on') ?? bar.firstElementChild, to: [front] }));
       ctx.stage.replaceChildren(h('div', { class: 'split kitchen' }, h('div', { class: 'dish salon' }, head), h('div', { class: 'aside' }, bar)));
     };
     seat();

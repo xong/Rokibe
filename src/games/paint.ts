@@ -3,6 +3,7 @@ import { sheetSvg, SHEETS, type Sheet } from '../art/coloring';
 import { art, COLORS } from '../art/things';
 import { sfx } from '../core/audio';
 import { animate, h, rnd } from '../core/dom';
+import { carry } from './kit';
 import { save } from '../core/store';
 
 const PALETTE = [COLORS.rot, '#f58a3a', COLORS.gelb, COLORS.gruen, COLORS.blau, COLORS.lila, '#ee6fa3', '#8a5a2f', '#33323a', '#ffffff'];
@@ -163,7 +164,9 @@ export const coloring: Activity = {
       const areas = [...paper.querySelectorAll<SVGElement>('.area')];
       let cheered = areas.every((_, i) => colors[i]);
       const mark = () => areas.forEach((a, i) => a.toggleAttribute('data-next', i === areas.findIndex((_, k) => !colors[k])));
-      areas.forEach((area, i) => area.addEventListener('pointerdown', () => {
+      const fill = (i: number) => {
+        const area = areas[i];
+        if (!area || colors[i] === color) return;
         colors[i] = color;
         area.setAttribute('fill', color ?? '#fff');
         animate(area, 'dab');
@@ -175,7 +178,10 @@ export const coloring: Activity = {
         sfx.win();
         animate(paper, 'hop');
         void ctx.say('Wunderschön! Dein Bild ist fertig!');
-      }));
+      };
+      areas.forEach((area, i) => area.addEventListener('pointerdown', () => fill(i)));
+      /** Farbe auf das Bild ziehen geht genauso wie erst tippen, dann tippen. */
+      const dropColor = (e: PointerEvent) => fill(areas.indexOf(document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.classList.contains('area')) as SVGElement));
       const choose = (el: HTMLElement, value: string | null) => {
         tools.querySelector('.on')?.classList.remove('on');
         el.classList.add('on');
@@ -184,7 +190,7 @@ export const coloring: Activity = {
       };
       const tools = h('div', { class: 'tools' }, ...TINTS.map((t, i) => {
         const b = h('button', { class: `paint${t === color ? ' on' : ''}`, 'aria-label': `Farbe ${i + 1}`, style: `background:${t}` });
-        b.addEventListener('click', () => choose(b, t));
+        carry(b, { start: () => choose(b, t), drop: dropColor });
         return b;
       }));
       const eraser = h('button', { class: `paint eraser${color ? '' : ' on'}`, 'aria-label': 'Radierer' });

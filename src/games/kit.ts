@@ -1,7 +1,8 @@
 import type { Ctx } from '../core/activity';
 import { art, cap, nom } from '../art/things';
 import { sfx, tone } from '../core/audio';
-import { animate, h, pick } from '../core/dom';
+import { aim, showMe } from '../core/coach';
+import { animate, h, sample } from '../core/dom';
 import { NUMBERS } from './numbers';
 
 /**
@@ -47,12 +48,13 @@ export function rub(ctx: Ctx, host: HTMLElement, { cells, radius = 14, dab, draw
   }
   const open = new Set(cells);
   const spot = h('div', { class: 'spot', 'data-next': true, style: `width:${radius * 2}%` });
-  const aim = () => {
+  const point = () => {
     const next = [...open][0];
     if (next) spot.style.cssText = `width:${radius * 2}%;left:${next[0]}%;top:${next[1]}%`;
   };
   host.append(canvas, spot);
-  aim();
+  aim(spot, () => ({ kind: 'rub' }));
+  point();
   return new Promise((resolve) => {
     const last = new Map<number, Point>();
     let noisy = 0;
@@ -76,7 +78,7 @@ export function rub(ctx: Ctx, host: HTMLElement, { cells, radius = 14, dab, draw
         noisy = performance.now();
         tone(200, 0.1, 'rassel', 0.05);
       }
-      if (open.size > cells.length * 0.06) return aim();
+      if (open.size > cells.length * 0.06) return point();
       canvas.classList.add('finished');
       spot.remove();
       last.clear();
@@ -116,7 +118,7 @@ export const wishText = (wish: Wish, toppings: Topping[]): string =>
 export const GUESTS = ['hase', 'fuchs', 'maus', 'igel', 'katze', 'baer', 'ente', 'frosch', 'hund', 'schwein', 'eule', 'esel'];
 export const guestLine = (id: string, dish: string): string => `${cap(nom(id))} möchte ${dish}.`;
 
-/** Bestellzettel mit Gast und Bildern. Erledigtes wird kräftig, Offenes bleibt blass. */
+/** Bestellzettel mit Gast und Bildern. Erledigtes bekommt einen Haken. */
 export function orderCard(guest: string | null, wish: Wish, toppings: Topping[]): HTMLElement {
   return h('div', { class: 'order' }, guest ? h('span', { class: 'guest', html: art(guest) }) : null,
     h('div', { class: 'wishes' }, ...wish.map(([id, n]) => h('div', { class: 'wish', 'data-id': id },
@@ -134,6 +136,8 @@ interface DecorateOptions {
   aside: HTMLElement;
   /** Rückt einen Punkt auf die belegbare Fläche. */
   inside: (x: number, y: number) => Point;
+  /** Freie Plätze für Zutaten, die nur angetippt wurden. */
+  spots: Point[];
   /** Genaue Vorgabe. Ohne sie ist alles erlaubt, bis das Kind den Haken antippt. */
   wish?: Wish;
   /** Feste Plätze für ein Motiv. */
@@ -145,8 +149,63 @@ interface DecorateOptions {
   max?: number;
 }
 
-/** Zutat antippen und auf die Fläche tippen, oder direkt dorthin ziehen. */
-export function decorate(ctx: Ctx, { dish, toppings, aside, inside, wish, guides, order, text, min = 3, max = 50 }: DecorateOptions): Promise<void> {
+/** Punkt in Prozent der Fläche. */
+const spotIn = (area: HTMLElement, e: PointerEvent): Point => {
+  const r = area.getBoundingClientRect();
+  return [((e.clientX - r.left) / r.width) * 100, ((e.clientY - r.top) / r.height) * 100];
+};
+
+/** Knopf, dessen Bild sich mit dem Finger wegziehen lässt. Antippen und Ziehen führen beide zum Erfolg. */
+export function carry(b: HTMLElement, { start, tap, drop, over }: {
+  start?: () => void;
+  tap?: () => void;
+  drop?: (e: PointerEvent) => void;
+  /** Läuft beim Ziehen ständig mit, etwa für die Gießkanne über den Beeten. */
+  over?: (e: PointerEvent) => void;
+}): void {
+  b.addEventListener('pointerdown', (down) => {
+    if (b.hasAttribute('disabled') || b.classList.contains('dragging')) return;
+    down.preventDefault();
+    b.setPointerCapture(down.pointerId);
+    start?.();
+    const thing = (b.firstElementChild ?? b) as HTMLElement;
+    let moved = false;
+    const stop = new AbortController();
+    const { signal } = stop;
+    b.addEventListener('pointermove', (e) => {
+      const [dx, dy] = [e.clientX - down.clientX, e.clientY - down.clientY];
+      if (Math.hypot(dx, dy) > 14) moved = true;
+      if (!moved) return;
+      b.classList.add('dragging');
+      thing.style.translate = `${dx}px ${dy}px`;
+      over?.(e);
+    }, { signal });
+    const up = (e: PointerEvent) => {
+      stop.abort();
+      thing.style.translate = '';
+      b.classList.remove('dragging');
+      if (e.type === 'pointercancel') return;
+      if (moved) drop?.(e);
+      else tap?.();
+    };
+    b.addEventListener('pointerup', up, { signal });
+    b.addEventListener('pointercancel', up, { signal });
+  });
+}
+
+/** Lässt ein frisch gelegtes Ding sichtbar von `from` an seinen Platz fliegen. */
+export function flyIn(el: HTMLElement, from: Element): void {
+  const [a, b] = [from.getBoundingClientRect(), el.getBoundingClientRect()];
+  if (!b.width) return;
+  const start = `translate(${a.left + a.width / 2 - b.left - b.width / 2}px, ${a.top + a.height / 2 - b.top - b.height / 2}px)`;
+  el.animate([{ transform: start }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(0.3, 0.8, 0.5, 1)' });
+}
+
+/**
+ * Belegen: Antippen lässt die Zutat auf einen freien Platz fliegen, Ziehen legt sie genau dorthin.
+ * Ein Tipp auf die Fläche legt die zuletzt benutzte Zutat noch einmal hin.
+ */
+export function decorate(ctx: Ctx, { dish, toppings, aside, inside, spots, wish, guides, order, text, min = 3, max = 50 }: DecorateOptions): Promise<void> {
   return new Promise((resolve) => {
     const bits = h('div', { class: 'bits' });
     const used = new Map<string, number>();
@@ -157,18 +216,16 @@ export function decorate(ctx: Ctx, { dish, toppings, aside, inside, wish, guides
     let chosen: Topping | null = null;
     let total = 0;
     let done = false;
+    const placed: Point[] = [];
     const need = (id: string) => (wish ? (wish.find((w) => w[0] === id)?.[1] ?? 0) - (used.get(id) ?? 0) : Infinity);
     const ready = h('button', { class: 'round ready', 'aria-label': 'Fertig', html: CHECK });
     ready.hidden = true;
     const buttons = toppings.map((t) => h('button', { class: 'topping', 'aria-label': t.many, html: t.svg }));
     const mark = () => {
-      const next = done ? null : !wish ? (total < min ? field : ready) : chosen && need(chosen.id) > 0 ? field : buttons[toppings.findIndex((t) => need(t.id) > 0)];
-      [field, ready, ...buttons].forEach((el) => el.toggleAttribute('data-next', el === next));
-    };
-    const choose = (t: Topping) => {
-      chosen = t;
-      buttons.forEach((b, i) => b.classList.toggle('on', toppings[i] === t));
-      mark();
+      // Ohne Vorgabe kommt jedes Mal eine andere Zutat dran, das macht neugierig.
+      const next = done ? null : !wish ? (total < min ? buttons[total % buttons.length] : ready) : buttons[toppings.findIndex((t) => need(t.id) > 0)];
+      [ready, ...buttons].forEach((el) => el.toggleAttribute('data-next', el === next));
+      order?.querySelectorAll('.wish').forEach((w) => w.classList.toggle('now', !!next && w.getAttribute('data-id') === toppings[buttons.indexOf(next)]?.id));
     };
     const end = () => {
       if (done) return;
@@ -180,12 +237,15 @@ export function decorate(ctx: Ctx, { dish, toppings, aside, inside, wish, guides
       ready.hidden = true;
       resolve();
     };
-    const put = (t: Topping, x: number, y: number) => {
+    const put = (t: Topping, x: number, y: number, from?: Element) => {
       if (done || total >= max) return;
       if (need(t.id) <= 0) {
         sfx.hmm();
-        if (order) animate(order, 'nope');
-        return void ctx.say(text);
+        const button = buttons[toppings.indexOf(t)]!;
+        animate(button, 'nope');
+        // Sagt nur, was noch fehlt, statt die ganze Bestellung zu wiederholen.
+        const open = wish!.filter(([id]) => need(id) > 0);
+        return void ctx.say(order ? wishText(open.map(([id]) => [id, need(id)]), toppings) : text);
       }
       let at = inside(x, y);
       if (free) {
@@ -194,7 +254,10 @@ export function decorate(ctx: Ctx, { dish, toppings, aside, inside, wish, guides
         slot.el.remove();
         at = slot.at;
       }
-      bits.append(bit(t, at, 'landing', free ? 0 : Math.random() * 50 - 25));
+      placed.push(at);
+      const el = bit(t, at, from ? '' : 'landing', free ? 0 : Math.random() * 50 - 25);
+      bits.append(el);
+      if (from) flyIn(el, from);
       sfx.pop();
       total++;
       const n = (used.get(t.id) ?? 0) + 1;
@@ -205,49 +268,43 @@ export function decorate(ctx: Ctx, { dish, toppings, aside, inside, wish, guides
       }
       order?.querySelectorAll(`[data-id="${t.id}"] span`)[n - 1]?.classList.add('on');
       const left = wish.reduce((sum, [id]) => sum + need(id), 0);
+      mark();
       if (!left) return void ctx.say(`${cap(NUMBERS[n] ?? 'fertig')}!`).then(() => ctx.alive && end());
       if (NUMBERS[n]) void ctx.say(`${cap(NUMBERS[n]!)}!`);
-      mark();
     };
-    const spotOf = (e: PointerEvent): Point => {
-      const r = dish.getBoundingClientRect();
-      return [((e.clientX - r.left) / r.width) * 100, ((e.clientY - r.top) / r.height) * 100];
+    /** Der Platz mit dem größten Abstand zu allem, was schon liegt. */
+    const roomy = (): Point => {
+      const distance = (p: Point) => Math.min(99, ...placed.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1])));
+      return sample(spots, 14).reduce((a, b) => (distance(b) > distance(a) ? b : a));
     };
     field.addEventListener('pointerdown', (e) => {
-      if (chosen) return put(chosen, ...spotOf(e));
-      sfx.hmm();
-      buttons.forEach((b) => animate(b, 'nope'));
+      if (chosen && need(chosen.id) > 0) return put(chosen, ...spotIn(dish, e));
+      showMe(field);
     });
     buttons.forEach((b, i) => {
       const t = toppings[i]!;
-      b.addEventListener('pointerdown', (down) => {
-        if (done) return;
-        down.preventDefault();
-        b.setPointerCapture(down.pointerId);
-        choose(t);
-        sfx.tap();
-        const ghost = b.firstElementChild as SVGElement;
-        const move = (e: PointerEvent) => {
-          ghost.style.translate = `${e.clientX - down.clientX}px ${e.clientY - down.clientY}px`;
-          b.classList.add('dragging');
-        };
-        const up = (e: PointerEvent) => {
-          stop.abort();
-          ghost.style.translate = '';
-          b.classList.remove('dragging');
-          const [x, y] = spotOf(e);
-          if (e.type === 'pointerup' && x > -4 && x < 104 && y > -4 && y < 104 && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > 10) put(t, x, y);
-        };
-        const stop = new AbortController();
-        b.addEventListener('pointermove', move, { signal: stop.signal });
-        b.addEventListener('pointerup', up, { signal: stop.signal });
-        b.addEventListener('pointercancel', up, { signal: stop.signal });
+      aim(b, () => ({ kind: 'drag', from: b, to: [free?.find((g) => g.id === t.id && !g.full)?.el ?? dish] }));
+      carry(b, {
+        start() {
+          chosen = t;
+          buttons.forEach((other) => other.classList.toggle('on', other === b));
+          dish.classList.add('calling');
+        },
+        tap() {
+          dish.classList.remove('calling');
+          put(t, ...roomy(), b);
+        },
+        drop(e) {
+          dish.classList.remove('calling');
+          const [x, y] = spotIn(dish, e);
+          if (x > -6 && x < 106 && y > -6 && y < 106) put(t, x, y);
+          else put(t, ...roomy(), b); // knapp daneben zählt auch
+        },
       });
     });
     ready.addEventListener('click', end);
     aside.replaceChildren(...[order, h('div', { class: 'toppings', style: `--k:${columns(toppings.length)}` }, ...buttons), ready].filter((x) => !!x));
-    if (!wish) choose(pick(toppings));
-    else mark();
+    mark();
     void ctx.say(text);
   });
 }

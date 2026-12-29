@@ -28,7 +28,7 @@ const speedUp = () => {
   performance.now = () => now() * F;
 };
 
-const kid = (over = {}) => ({ id: 'k1', name: 'Mika', age: 3, animal: 'fuchs', limitMin: 0, extraMin: 0, usedDay: '', usedMs: 0, stickers: ['kuh', 'ball'], placed: [], showAll: true, progress: {}, ...over });
+const kid = (over = {}) => ({ known: {}, id: 'k1', name: 'Mika', age: 3, animal: 'fuchs', limitMin: 0, extraMin: 0, usedDay: '', usedMs: 0, stickers: ['kuh', 'ball'], placed: [], showAll: true, progress: {}, ...over });
 const stateOf = (p, more = {}) => ({ onboarded: true, kidMode: false, current: 'k1', profiles: [kid(p)], volumeCap: 60, lockVolume: true, ...more });
 
 async function open(viewport, state, { fast = true, touch = false } = {}) {
@@ -164,8 +164,8 @@ async function tour(size, age) {
       const cut = await outside(page);
       expect(!cut.length, `${name}: ragt aus dem Bild: ${cut}`);
       const step = Number(await page.$eval('.levelbadge', (b) => b.textContent).catch(() => 0));
-      // Ausmalbilder haben kein Ziel und werden weiter unten eigens geprüft.
-      if (id === 'ausmalen') await page.click('.donebutton');
+      // Ausmalbilder und Friseur haben kein Ziel. Ausmalen wird weiter unten eigens geprüft.
+      if (id === 'ausmalen' || id === 'friseur') await page.click('.donebutton');
       const solved = await solve(page, name);
       expect(solved, `${name}: nicht lösbar`);
       await shot(page, `${name}-ende`);
