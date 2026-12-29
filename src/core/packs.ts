@@ -8,6 +8,8 @@
 export const PACKS = {
   basis: { title: 'Grundpaket', free: true },
   entdecker: { title: 'Entdecker', free: true },
+  backstube: { title: 'Backstube', free: true },
+  berufe: { title: 'Kleine Berufe', free: true },
   geschichten: { title: 'Geschichtenwelt', free: true },
   musik: { title: 'Musik und Bewegung', free: true },
 } as const satisfies Record<string, { title: string; free: boolean }>;

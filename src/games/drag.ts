@@ -4,7 +4,8 @@ import { picture, type BackgroundId } from '../art/scenes';
 import { h, pick, rnd, sample, shuffle } from '../core/dom';
 import { dragAndDrop } from '../core/drag';
 import { ramp, variant } from '../core/steps';
-import { choose, NUMBERS, praise } from './simple';
+import { NUMBERS } from './numbers';
+import { choose, praise } from './simple';
 
 export const SHAPES: Record<string, { name: string; svg: string; color: string }> = {
   kreis: { name: 'der Kreis', color: COLORS.rot, svg: '<circle cx="50" cy="50" r="42"/>' },

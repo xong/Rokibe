@@ -4,12 +4,11 @@ import { art, cap, COLORS, heap, nom, TINT_IDS, type Tint } from '../art/things'
 import { freq, sfx, tone } from '../core/audio';
 import { animate, h, pick, rnd, sample, shuffle } from '../core/dom';
 import { ramp, variant } from '../core/steps';
+import { NUMBERS } from './numbers';
 
 export const PRAISE = ['Super!', 'Toll!', 'Genau!', 'Prima!', 'Ja, richtig!'];
 export const praise = (): string => pick(PRAISE);
 
-/** Zahlwörter von null bis zehn. */
-export const NUMBERS = ['null', 'eins', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn'];
 const SCALE = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5'];
 const range = (n: number, from = 1) => Array.from({ length: n }, (_, i) => i + from);
 

@@ -51,6 +51,7 @@ export function home(greet = false): void {
     h('div', { class: 'perch' }, bird),
     h('div', { class: 'pads' },
       pad('Spiele', art('ball'), list('Spiele', 'spiele')),
+      pad('Backen & mehr', visibleActivities('rollen', p)[0]?.icon ?? '', list('Backen und mehr', 'rollen')),
       pad('Geschichten', art('buch'), list('Geschichten', 'geschichten')),
       pad('Musik', '<svg viewBox="0 0 100 100"><path d="M36 74 V22 L80 12 V64" stroke="#8a63cf" stroke-width="10" fill="none" stroke-linejoin="round"/><ellipse cx="25" cy="76" rx="15" ry="12" fill="#8a63cf"/><ellipse cx="69" cy="66" rx="15" ry="12" fill="#8a63cf"/></svg>', list('Musik und Bewegung', 'musik')),
       pad('Sticker', art('stern'), () => play(album, home)),

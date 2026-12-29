@@ -6,6 +6,10 @@ import { awardSticker, STICKERS } from '../src/extras/places';
 import { SHEETS, sheetSvg } from '../src/art/coloring';
 import { hasClip, pieces } from '../src/core/voice';
 import { allLines } from '../src/voice/lines';
+import dots from '../src/games/dots.json';
+import { DOT_IDS } from '../src/games/dotids';
+import { limit, PIZZA_PICTURES } from '../src/games/bakery';
+import { PIZZA } from '../src/art/food';
 import { FAVOURITES, STORIES } from '../src/stories/content';
 
 const DRAWN = ['kibi', 'kibi-schlaeft', 'herz'];
@@ -57,4 +61,25 @@ it('Texte zerfallen in Sätze, Namen stehen einzeln', () => {
 it('Ausmalbilder: jede Fläche ist einzeln färbbar', () => {
   expect(new Set(SHEETS.map((s) => s.id)).size).toBe(SHEETS.length);
   for (const s of SHEETS) expect(sheetSvg(s, ['#123456']).match(/data-area=/g), s.id).toHaveLength(s.areas.length);
+});
+
+it('Punkte verbinden: jedes Motiv hat genug Punkte mit Abstand für kleine Finger', () => {
+  for (const id of DOT_IDS) {
+    const points = (dots as unknown as Record<string, [number, number, number][]>)[id]!;
+    expect(points.length, id).toBeGreaterThanOrEqual(11);
+    points.forEach((a, i) => points.slice(i + 1).forEach((b) => expect(Math.hypot(a[0] - b[0], a[1] - b[1]), id).toBeGreaterThan(11)));
+    expect(points.map((p) => p[2]).sort((a, b) => a - b), id).toEqual(points.map((_, i) => i));
+  }
+});
+
+it('Pizzabilder nutzen nur vorhandene Zutaten und bleiben auf der Pizza', () => {
+  for (const { text, parts } of PIZZA_PICTURES) for (const { id, at } of parts) {
+    expect(PIZZA.some((t) => t.id === id), text).toBe(true);
+    expect(Math.hypot(at[0] - 50, at[1] - 50), text).toBeLessThanOrEqual(36);
+  }
+});
+
+it('Wünsche passen aufs Backblech', () => {
+  expect(limit([['a', 5], ['b', 5], ['c', 5]], 9)).toEqual([['a', 5], ['b', 3], ['c', 1]]);
+  expect(limit([['a', 2]], 9)).toEqual([['a', 2]]);
 });

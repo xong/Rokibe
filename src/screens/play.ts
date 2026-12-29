@@ -134,7 +134,7 @@ export function play(activity: Activity, goHome: () => void, level?: number): vo
     screen.classList.add('lastround');
     // Geschichten und Schlaflieder nicht unterbrechen, der Mond am Rand genügt.
     side.append(h('span', { class: 'moon', html: art('mond') }));
-    if (activity.category === 'spiele') void say(`Du darfst noch fertig spielen. ${whatNext(state) === 'wechsel' ? 'Danach ist das nächste Kind dran.' : 'Danach ist Schluss für heute.'}`);
+    if (activity.category === 'spiele' || activity.category === 'rollen') void say(`Du darfst noch fertig spielen. ${whatNext(state) === 'wechsel' ? 'Danach ist das nächste Kind dran.' : 'Danach ist Schluss für heute.'}`);
     if (activity.freeSeconds) later(() => ctx.finish(), activity.freeSeconds * 1000);
   };
 

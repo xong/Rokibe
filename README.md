@@ -4,8 +4,9 @@ Spiele und Geschichten für Kinder ab 2 Jahren, für iPhone, iPad und Android. K
 
 ## Was drin ist
 
-- **Spiele:** Seifenblasen, Wer macht Muh?, Kuckuck!, Klangwiese, Zählen, Formen, Tiere füttern, Aufräumen, Anziehen, Puzzle, Schattenraten, Ausmalbilder, Malen und Stempeln, Memory, Hören und Merken, Wimmelbild, Reimpaare, Muster, Labyrinth. Die Auswahl richtet sich nach dem Alter.
-- **Level:** 16 Spiele haben je 30 Level. Sie werden langsam schwerer und wechseln zwischen mehreren Aufgabenarten. Alle fünf Level gibt es einen Sticker. Die grüne Zahl im Spiel öffnet die Levelkarte.
+- **Spiele:** Seifenblasen, Wer macht Muh?, Kuckuck!, Klangwiese, Zählen, Formen, Tiere füttern, Aufräumen, Anziehen, Puzzle, Schattenraten, Ausmalbilder, Malen und Stempeln, Memory, Hören und Merken, Wimmelbild, Reimpaare, Muster, Labyrinth, Korb fangen, Unterschiede finden, Punkte verbinden. Die Auswahl richtet sich nach dem Alter.
+- **Backen und mehr:** Pizza, Torten und Plätzchen backen, Eisdiele, Friseur, Tierarzt, Autowäsche, Garten.
+- **Level:** 26 Spiele haben je 30 Level. Sie werden langsam schwerer und wechseln zwischen mehreren Aufgabenarten. Alle fünf Level gibt es einen Sticker. Die grüne Zahl im Spiel öffnet die Levelkarte.
 - **Geschichten:** Vorlesen, Mitmachen, Entscheiden, Gute Nacht, eine Geschichte mit dem Namen des Kindes und Alltagsthemen. Eltern können jede Seite selbst einsprechen oder eigene Geschichten aufnehmen.
 - **Musik und mehr:** Kinderlieder, Fingerspiele, Bewegungspause, Zahnputz-Timer, Wörter in sechs Sprachen, Stickeralbum, Jahreszeiten.
 
@@ -48,6 +49,7 @@ npm run build && npm run e2e   # spielt alles einmal durch, benötigt Playwright
 node tools/voice-lines.mjs zeilen.json && python3 tools/voice.py zeilen.json …   # neu vertonen
 npm run sync               # Web-Teil in die Android- und iOS-Projekte übernehmen
 cd android && ./gradlew assembleRelease
+node tools/dots.mjs        # Punkte für „Punkte verbinden“ aus den Zeichnungen ableiten
 node tools/icons.mjs       # Symbole und Startbilder neu erzeugen, benötigt Playwright
 ```
 

@@ -92,16 +92,29 @@ async function leaveLevel(page, name, step) {
   await page.click('.homebutton');
 }
 
+/** Öffnet ein Spiel, egal in welchem Menü und auf welcher Seite es steht. */
+async function enterGame(page, id) {
+  for (const pad of ['Spiele', 'Backen & mehr']) {
+    await page.click(`.pad[aria-label="${pad}"]`);
+    for (;;) {
+      if (await page.$(`.tile[data-id="${id}"]`)) return page.click(`.tile[data-id="${id}"]`);
+      if (await page.$('.turn.next.off')) break;
+      await page.click('.turn.next');
+    }
+    await page.click('.menu .homebutton');
+  }
+  throw new Error(`Spiel ${id} fehlt`);
+}
+
 /** Spielt ausgewählte Level aller Levelspiele. */
 async function levels(size, steps) {
-  const all = ['seifenblasen', 'werMachtMuh', 'kuckuck', 'zaehlen', 'formen', 'fuettern', 'aufraeumen', 'anziehen', 'puzzle', 'schatten', 'memory', 'geraeuschememory', 'wimmelbild', 'reime', 'muster', 'labyrinth'];
+  const all = ['seifenblasen', 'werMachtMuh', 'kuckuck', 'zaehlen', 'formen', 'fuettern', 'aufraeumen', 'anziehen', 'puzzle', 'schatten', 'memory', 'geraeuschememory', 'wimmelbild', 'reime', 'muster', 'labyrinth',
+    'fangen', 'unterschiede', 'punkte', 'pizza', 'torte', 'plaetzchen', 'eisdiele', 'tierarzt', 'autowaschen', 'garten'];
   const page = await open(SIZES[size], stateOf({ age: 5, allLevels: true }));
   for (const id of all) {
     if (only && !only.includes(id)) continue;
     await page.goto(URL);
-    await page.click('.pad[aria-label="Spiele"]');
-    while (!(await page.$(`.tile[data-id="${id}"]`))) await page.click('.turn.next');
-    await page.click(`.tile[data-id="${id}"]`);
+    await enterGame(page, id);
     for (const step of steps) {
       const name = `${size}-${id}-level${step}`;
       await page.click('.levelbadge');
@@ -129,7 +142,7 @@ async function levels(size, steps) {
 async function tour(size, age) {
   const page = await open(SIZES[size], stateOf({ age }));
   await shot(page, `${size}-0-start`);
-  for (const pad of ['Spiele', 'Geschichten', 'Musik']) {
+  for (const pad of ['Spiele', 'Backen & mehr', 'Geschichten', 'Musik']) {
     await page.click(`.pad[aria-label="${pad}"]`);
     const ids = [];
     for (;;) {
@@ -181,7 +194,7 @@ async function unspoken(page, where) {
 const part = process.env.PART; // 'level' oder 'rest', damit sich die Prüfung aufteilen lässt
 if (part !== 'rest') {
   const [size, from] = (process.env.LEVELS ?? 'handyquer:1').split(':');
-  await levels(size, Array.from({ length: Math.ceil((31 - from) / 3) }, (_, i) => Number(from) + i * 3)).catch((e) => problems.push(`Level ${size}: ${e.message.split('\n')[0]}`));
+  await levels(size, Array.from({ length: Math.ceil((31 - from) / 3) }, (_, i) => Number(from) + i * 3)).catch((e) => problems.push(`Level ${size}: ${e.message.split('\n').slice(0, 8).join(' ')}`));
 }
 const tours = part === 'level' ? [] : [['handyquer', 3], ['handyquer', 5], ['handyhoch', 3], ['handyhoch', 5], ['tablet', 2], ['tablet', 5]];
 await Promise.all(tours.map(([size, age]) => tour(size, age).catch((e) => problems.push(`${size}-${age}: ${e.message.split('\n')[0]}`))));

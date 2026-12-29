@@ -21,7 +21,8 @@ export interface Ctx {
   readonly alive: boolean;
 }
 
-export type Category = 'spiele' | 'geschichten' | 'musik';
+/** `rollen`: Backen, Tierarzt und andere Spiele zum Nachahmen der Großen. */
+export type Category = 'spiele' | 'rollen' | 'geschichten' | 'musik';
 
 export interface Activity {
   id: string;
