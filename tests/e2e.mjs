@@ -106,9 +106,11 @@ async function solve(page, name, id) {
           continue;
         }
         const s = start.getBoundingClientRect();
+        // Rutscht das Ding gerade noch an seinen Platz? Der Zeitraffer beschleunigt Animationen nicht mit.
+        const moving = [start, el].some((x) => x.getAnimations().some((a) => a.playState === 'running' && a.effect.getComputedTiming().endTime !== Infinity));
         window.before = { el, steps: window.steps, at: way.flat().map(Math.round).join() };
         const seen = kind === 'rub' || way.every(([a, b]) => a > 0 && b > 0 && a < innerWidth && b < innerHeight);
-        return { kind, way, seen, w: s.width, h: s.height, label: start.getAttribute('aria-label') };
+        return { kind, way, seen, moving, w: s.width, h: s.height, label: start.getAttribute('aria-label') };
       }
       return hidden && { hidden };
     });
@@ -121,7 +123,7 @@ async function solve(page, name, id) {
     covered = 0;
     // Wer gerade erst hereinfährt, wird noch nicht angefasst. Seifenblasen und Fallendes ruhen nie.
     const spot = box?.way.flat().map(Math.round).join();
-    if (box && box.kind !== 'slide' && box.label !== 'Seifenblase' && (spot !== lastSpot || !box.seen) && restless++ < 30) {
+    if (box && box.kind !== 'slide' && box.label !== 'Seifenblase' && (spot !== lastSpot || !box.seen || box.moving) && restless++ < 30) {
       lastSpot = spot;
       await page.waitForTimeout(50);
       continue;

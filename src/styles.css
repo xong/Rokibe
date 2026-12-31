@@ -780,3 +780,15 @@ summary { font-weight: 700; padding: 9px 0; cursor: pointer; }
 .sound.on { box-shadow: 0 0 0 1cqmin var(--orange); }
 /* Gesuchte Blasen liegen vorn, sonst trifft der Finger eine falsche davor. */
 .bubble[data-next] { z-index: 2; }
+/* Volle Bilder im Hochformat: kleinere Teile, damit nichts übereinander oder aus dem Bild gerät. */
+@container (orientation: portrait) {
+  .clinic:has(> :nth-child(5)) .patient { --z: min(38cqw, 16cqh) !important; }
+  .clinic:has(> :nth-child(5)) + .tray > .piece { width: 18cqmin; height: 18cqmin; min-width: 0; }
+  .row:has(> .shadow:nth-child(4)) > .shadow { width: 20cqmin; height: 20cqmin; min-width: 0; }
+}
+.specks { inset: 4cqmin 4cqmin 5cqmin 24cqmin; }
+@container (orientation: portrait) { .specks { inset: 24cqmin 4cqmin 5cqmin; } }
+@container (orientation: landscape) {
+  .split > .tray:has(> :nth-child(9)) > .piece { width: min(11cqw, 18cqh) !important; height: min(11cqw, 18cqh) !important; min-width: 0; }
+  .col > .row:has(> .shadow:nth-child(6)) > .shadow { width: min(12cqw, 30cqh); height: min(12cqw, 30cqh); }
+}
