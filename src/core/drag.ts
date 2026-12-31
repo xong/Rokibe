@@ -77,12 +77,13 @@ export function dragAndDrop({ items, targets, onDrop, goal, onPick, visible = In
       const up = (e: PointerEvent) => {
         stop.abort();
         item.classList.remove('dragging');
+        // Erst messen, dann das Leuchten abschalten: Es verändert Größe und Lage der Ziele.
+        const left = wanting();
+        const target = nearest(targets, e.clientX, e.clientY, goal(item)) ?? (left.length === 1 && approached(left[0]!, down, e) ? left[0]! : null);
         call(false);
         item.style.translate = '';
         if (e.type !== 'pointerup') return;
         if (!moved) return showMe(item);
-        const left = wanting();
-        const target = nearest(targets, e.clientX, e.clientY, goal(item)) ?? (left.length === 1 && approached(left[0]!, down, e) ? left[0]! : null);
         if (target) tryDrop(item, target);
       };
       const stop = new AbortController();

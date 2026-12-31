@@ -22,7 +22,7 @@ function audio(): AudioContext | null {
 // Browser erlauben Ton erst nach der ersten Berührung.
 export const unlockAudio = (): void => addEventListener('pointerdown', () => void audio(), { capture: true });
 
-export type Voice = 'glocke' | 'floete' | 'geige' | 'trommel' | 'rassel' | 'horn';
+export type Voice = 'glocke' | 'floete' | 'geige' | 'trommel' | 'rassel' | 'horn' | 'klavier';
 const NOTES = 'C C# D D# E F F# G G# A A# B'.split(' ');
 
 /** "A4" → 440 Hz */
@@ -71,6 +71,7 @@ export function tone(f: number, seconds = 0.5, voice: Voice = 'glocke', volume =
   // Obertöne und Hüllkurve machen aus demselben Oszillator verschiedene Instrumente.
   const shape = {
     glocke: { partials: [[1, 1], [2, 0.35], [3.01, 0.12]], type: 'sine', attack: 0.005, decays: true },
+    klavier: { partials: [[1, 1], [2, 0.5], [3, 0.22], [4, 0.12], [5, 0.05]], type: 'sine', attack: 0.004, decays: true },
     floete: { partials: [[1, 1], [2, 0.12]], type: 'sine', attack: 0.06, decays: false },
     geige: { partials: [[1, 0.35]], type: 'sawtooth', attack: 0.1, decays: false },
     horn: { partials: [[1, 0.6], [2, 0.2]], type: 'triangle', attack: 0.04, decays: false },

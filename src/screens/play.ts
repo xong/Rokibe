@@ -6,7 +6,7 @@ import { h, pick } from '../core/dom';
 import { hush, onSpeech, say } from '../core/speech';
 import { BONUS_EVERY, nextStep, stepAfter, stepDone, STEPS } from '../core/steps';
 import { levelOf, profile, save, state } from '../core/store';
-import { gameEnded, whatNext } from '../core/turns';
+import { gameEnded, takingTurns, whatNext } from '../core/turns';
 import { awardSticker } from '../extras/places';
 import { CHEERS, stickerLine } from './cheers';
 import { levelMap, levelPath } from './levels';
@@ -16,6 +16,20 @@ import { ICONS, kibi, show } from './shell';
 const HELP_AFTER = 8000;
 const HELP_AFTER_NEW = 5000;
 const NEW_ROUNDS = 3;
+
+/**
+ * Beim Abwechseln wartet das nächste Kind. Deshalb endet dann jedes Spiel von selbst,
+ * auch wenn es kein eigenes Ende hat oder das Kind nicht weiterkommt.
+ */
+const MINUTE = 60_000;
+const TURN_FREE = 3 * MINUTE;
+const TURN_LEVEL = 5 * MINUTE;
+const TURN_STORY = 10 * MINUTE;
+/** So lange läuft es nach der Ankündigung noch weiter. */
+const LAST_FREE = 20_000;
+const LAST_LEVEL = MINUTE;
+/** Geschichten und Lieder enden selbst, nur nicht, wenn niemand mehr weiterblättert. */
+const STORY_IDLE = 45_000;
 
 /** Meldet der laufenden Aktivität, dass Spielzeit oder Runde vorbei sind. */
 let announceEnd: (() => void) | null = null;
@@ -33,6 +47,7 @@ export function play(activity: Activity, goHome: () => void, level?: number): vo
 
   let alive = true;
   let finished = false;
+  let closing = false; // sanft beendet, das Spiel selbst darf nichts mehr sagen
   const started = performance.now();
   let spoken = '';
   let options = {};
@@ -45,6 +60,7 @@ export function play(activity: Activity, goHome: () => void, level?: number): vo
     timers.forEach(clearTimeout);
     cleanups.forEach((fn) => fn());
     clearInterval(hintTimer);
+    clearInterval(turnTimer);
     announceEnd = null;
     onSpeech(() => {});
     hush();
@@ -61,7 +77,7 @@ export function play(activity: Activity, goHome: () => void, level?: number): vo
     stage, level: levelOf(p.age), step, profile: p,
     get alive() { return alive; },
     async say(text, o = {}) {
-      if (!alive) return false;
+      if (!alive || closing) return false;
       if (!o.quiet) {
         spoken = text;
         options = o;
@@ -172,6 +188,43 @@ export function play(activity: Activity, goHome: () => void, level?: number): vo
   });
   screen.addEventListener('showme', () => coached && later(coach, 60));
 
+  const story = !activity.freeSeconds && !coached;
+  const turnBegan = state.turns.ms; // zählt nur sichtbare Zeit
+  let announcedAt = 0;
+  const turnTimer = setInterval(() => {
+    if (finished || !takingTurns(state)) return;
+    const { turns } = state;
+    if (!screen.classList.contains('lastround')) {
+      if (turns.mode !== 'spiel' || turns.due || turns.ms - turnBegan < (activity.freeSeconds ? TURN_FREE : story ? TURN_STORY : TURN_LEVEL)) return;
+      turns.due = true;
+      if (whatNext(state) !== 'weiter') announceEnd?.();
+      return;
+    }
+    const over = turns.ms - announcedAt;
+    if (story) {
+      const waiting = !!nextThing() && bird.dataset.mood !== 'spricht';
+      if (waiting && over > STORY_IDLE && performance.now() - lastTouch > STORY_IDLE) wrapUp();
+    } else if (over >= (activity.freeSeconds ? LAST_FREE : LAST_LEVEL)) wrapUp();
+  }, 500);
+
+  /** Beendet das laufende Spiel freundlich, damit das nächste Kind drankommt. */
+  function wrapUp(): void {
+    if (finished || !alive) return;
+    if (activity.freeSeconds) return ctx.finish();
+    finished = closing = true;
+    coachOff();
+    gameEnded(state.turns, true, 0);
+    save();
+    sfx.good();
+    const cheer = kibi();
+    cheer.dataset.mood = 'jubelt';
+    screen.append(h('div', { class: 'party small' }, cheer));
+    void say('Das hast du gut gemacht!').then(() => later(() => {
+      end();
+      goHome();
+    }, 500));
+  }
+
   homeButton.addEventListener('click', () => {
     sfx.tap();
     if (!finished) gameEnded(state.turns, false, performance.now() - started);
@@ -201,10 +254,16 @@ export function play(activity: Activity, goHome: () => void, level?: number): vo
   announceEnd = () => {
     if (finished || screen.classList.contains('lastround')) return;
     screen.classList.add('lastround');
+    announcedAt = state.turns.ms;
+    const change = whatNext(state) === 'wechsel';
+    const shared = takingTurns(state);
     // Geschichten und Schlaflieder nicht unterbrechen, der Mond am Rand genügt.
     side.append(h('span', { class: 'moon', html: art('mond') }));
-    if (activity.category === 'spiele' || activity.category === 'rollen') void say(`Du darfst noch fertig spielen. ${whatNext(state) === 'wechsel' ? 'Danach ist das nächste Kind dran.' : 'Danach ist Schluss für heute.'}`);
-    if (activity.freeSeconds) later(() => ctx.finish(), activity.freeSeconds * 1000);
+    if (activity.category === 'spiele' || activity.category === 'rollen') {
+      if (shared && activity.freeSeconds) void say(change ? 'Gleich ist das nächste Kind dran!' : 'Gleich ist Schluss für heute!');
+      else void say(`Du darfst noch fertig spielen. ${change ? 'Danach ist das nächste Kind dran.' : 'Danach ist Schluss für heute.'}`);
+    }
+    if (activity.freeSeconds && !shared) later(() => ctx.finish(), activity.freeSeconds * 1000);
   };
 
   const goOn = () => {

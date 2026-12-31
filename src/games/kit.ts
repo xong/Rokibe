@@ -193,12 +193,14 @@ export function carry(b: HTMLElement, { to, start, drop, over }: {
     }, { signal });
     const up = (e: PointerEvent) => {
       stop.abort();
+      // Erst messen, dann Klassen ändern: Sonst kann eine neu startende Animation das Ziel verschieben.
+      const hit = touches(target, e) || approached(target, down, e);
       thing.style.translate = '';
       b.classList.remove('dragging');
       target.classList.remove('calling');
       if (e.type === 'pointercancel') return;
       if (!moved) return showMe(b);
-      if (touches(target, e) || approached(target, down, e)) drop?.(e);
+      if (hit) drop?.(e);
     };
     b.addEventListener('pointerup', up, { signal });
     b.addEventListener('pointercancel', up, { signal });

@@ -754,3 +754,29 @@ summary { font-weight: 700; padding: 9px 0; cursor: pointer; }
 .stickertray .sticker { touch-action: pan-x; }
 /* Reine Effekte dürfen nie den Finger abfangen. */
 .plot::before, .plot::after { pointer-events: none; }
+
+/* ---------- Klavier ---------- */
+.pianobox { justify-content: end; gap: 2cqmin; height: 100%; padding: 1.5cqmin; }
+.pianotop { flex: 1; min-height: 0; gap: 3cqmin; align-items: center; justify-content: center; }
+.pianofriend { width: min(24cqmin, 34cqh); height: min(24cqmin, 34cqh); flex: none; }
+.pianofriend.dancing { animation: dance 0.76s ease-in-out infinite; transform-origin: 50% 100%; }
+.notes { display: flex; flex-wrap: wrap; gap: 1.2cqmin; max-width: 62cqw; }
+.notes i { width: 3.6cqmin; height: 3.6cqmin; border-radius: 50%; border: 0.7cqmin solid var(--c); background: #fff; }
+.notes i.on { background: var(--c); }
+.lamps i { width: 8cqmin; height: 8cqmin; }
+.piano { position: relative; display: flex; gap: 0.6cqmin; width: 100%; max-width: 150cqh; height: min(60cqh, 80cqw); padding: 1.6cqmin; border-radius: 3cqmin; background: #5b3a29; touch-action: none; flex: none; }
+.pkey { flex: 1; min-width: 0; border-radius: 1cqmin 1cqmin 2.4cqmin 2.4cqmin; background: linear-gradient(#fff, #f3efe6); box-shadow: inset 0 -1.6cqmin 0 #d9d2c3; cursor: pointer; position: relative; }
+.pkey::after { content: ''; position: absolute; left: 50%; bottom: 9%; width: min(56%, 9cqmin); aspect-ratio: 1; translate: -50% 0; border-radius: 50%; background: var(--c); pointer-events: none; }
+.pkey.down { box-shadow: inset 0 0.8cqmin 1cqmin rgb(34 56 74 / 0.3); background: #ece5d6; }
+.pkey.now { background: var(--c); animation: keyglow 0.8s ease-in-out infinite alternate; }
+.pkey.now::after { background: #fff; }
+.pkey.twice { animation: keyagain 0.35s, keyglow 0.8s 0.35s ease-in-out infinite alternate; }
+.pkey.black { position: absolute; top: 1.6cqmin; width: 7.4%; height: 56%; translate: -50% 0; background: #2a3138; box-shadow: inset 0 -1.2cqmin 0 #4a545e; }
+.pkey.black::after { display: none; }
+.pkey.black.down { background: #4a545e; }
+@keyframes keyglow { from { filter: brightness(1); } to { filter: brightness(1.22) drop-shadow(0 0 1.4cqmin #fff); } }
+@keyframes keyagain { 0%, 60% { background: #fff; } }
+.sound { width: min(19cqmin, 28cqh); height: min(19cqmin, 28cqh); padding: 2cqmin; border-radius: 4cqmin; background: #fff; box-shadow: 0 1cqmin 0 rgb(34 56 74 / 0.18); }
+.sound.on { box-shadow: 0 0 0 1cqmin var(--orange); }
+/* Gesuchte Blasen liegen vorn, sonst trifft der Finger eine falsche davor. */
+.bubble[data-next] { z-index: 2; }

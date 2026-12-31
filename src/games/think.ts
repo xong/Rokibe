@@ -3,7 +3,7 @@ import { birdSvg } from '../art/bird';
 import { ANIMALS } from '../art/animals';
 import { acc, accTint, art, cap, COLORS, heap, nom, named, nomTint, PAINTABLE, TINT_IDS, type Tint } from '../art/things';
 import { background, type BackgroundId } from '../art/scenes';
-import { aim, showMe } from '../core/coach';
+import { aim, progress, showMe } from '../core/coach';
 import { freq, playMelody, melody, sfx, tone } from '../core/audio';
 import { animate, h, pick, rnd, sample, shuffle } from '../core/dom';
 import { ramp, variant } from '../core/steps';
@@ -156,6 +156,7 @@ function echo(ctx: Ctx): void {
       if (await ctx.wait(500)) void perform('Hör noch einmal zu!');
       return;
     }
+    progress(f);
     at++;
     if (at < length) return mark();
     listening = false;

@@ -8,7 +8,7 @@ import { hush } from './core/speech';
 import { forgivingTaps } from './core/tap';
 import { loadVoice } from './core/voice';
 import { profile, save, state } from './core/store';
-import { addTurnTime, whatNext } from './core/turns';
+import { addTurnTime, shareLimit, whatNext } from './core/turns';
 import { setParentScreen } from './screens/gate';
 import { home } from './screens/home';
 import { parents, welcome } from './screens/parents';
@@ -35,6 +35,7 @@ document.addEventListener('visibilitychange', () => {
 const clock = new PlayClock();
 const newDay = () => state.profiles.forEach((p) => rollDay(p, dayKey(new Date())));
 newDay();
+shareLimit(state);
 let ticks = 0;
 setInterval(() => {
   newDay();

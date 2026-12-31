@@ -9,6 +9,7 @@ import { CAKE_LINES, CREAM_NAMES, ICE_LINES, PIZZA_FREE, PIZZA_PICTURES } from '
 import { DOT_IDS } from '../games/dotids';
 import { AILMENTS, CROPS, GARDEN_LINES, PATIENTS, VET_LINES, WASH_LINES } from '../games/jobs';
 import { amount, GUESTS, guestLine } from '../games/kit';
+import { PIANO_LINES, PIANO_SONGS } from '../games/piano';
 import { NUMBERS } from '../games/numbers';
 import { ANIMALS } from '../art/animals';
 import { cap, nom, PAINTABLE, TINT_IDS } from '../art/things';
@@ -30,6 +31,7 @@ const FIXED = [
   // Oberfläche
   'Hallo! Was wollen wir machen?', 'Toll gespielt! Jetzt bist du dran:', 'Jetzt ist das nächste Kind dran!',
   'Du darfst noch fertig spielen. Danach ist das nächste Kind dran. Danach ist Schluss für heute.',
+  'Gleich ist das nächste Kind dran!', 'Gleich ist Schluss für heute!',
   'Schluss für heute! Kibi ist müde und schläft jetzt. Bis morgen!', 'Ende der Geschichte!',
   // Spiele
   BUBBLE_LINES.alle(), BUBBLE_LINES.zahl(), 'Hör gut zu!', 'Tippe die Tiere an und hör gut zu!', 'Wer versteckt sich da? Und wer ist das?', 'Pass gut auf!',
@@ -107,6 +109,7 @@ function* speech(): Generator<string> {
   for (const id of SEEK_POOL) yield* [SEEK_LINES.where(id), SEEK_LINES.other(id), SEEK_LINES.found(id)];
   for (const [a, b] of RHYMES) yield* [RHYME_LINES.ask(a), RHYME_LINES.ask(b), RHYME_LINES.pair(a, b), RHYME_LINES.pair(b, a), RHYME_LINES.odd(a), RHYME_LINES.odd(b)];
   // Musik und Jahreszeiten
+  yield* [PIANO_LINES.play, PIANO_LINES.listen, PIANO_LINES.again, PIANO_LINES.done, PIANO_LINES.free, ...PIANO_SONGS.map((s) => PIANO_LINES.song(s.title))];
   yield* FINGER_LINES;
   yield* MOVES.map(([text]) => text);
   yield* BRUSH;

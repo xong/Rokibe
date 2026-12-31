@@ -1,4 +1,7 @@
 import { expect, it } from 'vitest';
+// @ts-expect-error Vite liefert die Datei als Text
+import robot from './e2e.mjs?raw';
+import { ACTIVITIES } from '../src/catalog';
 import { artInner } from '../src/art/things';
 import { newProfile } from '../src/core/store';
 import { WORDS } from '../src/extras/music';
@@ -82,4 +85,11 @@ it('Pizzabilder nutzen nur vorhandene Zutaten und bleiben auf der Pizza', () => 
 it('Wünsche passen aufs Backblech', () => {
   expect(limit([['a', 5], ['b', 5], ['c', 5]], 9)).toEqual([['a', 5], ['b', 3], ['c', 1]]);
   expect(limit([['a', 2]], 9)).toEqual([['a', 2]]);
+});
+
+it('jedes Levelspiel wird vom Testroboter gespielt', () => {
+  const list = /const GAMES = \[([^\]]+)\]/.exec(robot)![1]!;
+  const games = ACTIVITIES.filter((a) => a.steps).map((a) => a.id);
+  expect(games.length).toBeGreaterThan(20);
+  expect(games.filter((id) => !list.includes(`'${id}'`))).toEqual([]);
 });

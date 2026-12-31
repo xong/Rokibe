@@ -3,7 +3,7 @@ import { nom, acc } from '../src/art/things';
 import { ExitGesture } from '../src/core/exitGesture';
 import { isUnlocked } from '../src/core/packs';
 import { allowedMs, dayKey, grantMinutes, isOver, PlayClock, rollDay } from '../src/core/playTime';
-import { addTurnTime, gameEnded, newTurns, nextKid, startTurn, whatNext, type Turns } from '../src/core/turns';
+import { addTurnTime, gameEnded, newTurns, nextKid, shareLimit, startTurn, whatNext, type Turns } from '../src/core/turns';
 import type { Profile } from '../src/core/store';
 import { nextStep, openStep, ramp, stepAfter, stepDone, STEPS, variant } from '../src/core/steps';
 import { makeMaze, route } from '../src/games/maze';
@@ -150,6 +150,44 @@ describe('Abwechselnd spielen', () => {
     expect(whatNext(group({ mode: 'spiel' }, full))).toBe('wechsel');
     expect(whatNext(group({ mode: 'spiel' }, full, full, full))).toBe('schluss');
     expect(whatNext(group({}, full))).toBe('schluss');
+  });
+  it('nach Ablauf der Spielzeit haben alle gleich lange gespielt', () => {
+    // Jedes Level überzieht unterschiedlich, trotzdem darf am Ende niemand deutlich mehr Zeit gehabt haben.
+    for (const mode of ['spiel', 3, 5, 10] as const) for (let seed = 1; seed < 60; seed++) {
+      let x = seed;
+      const random = () => (x = (x * 48271) % 2147483647) / 2147483647;
+      const g = group({ mode }, {}, { usedMs: random() * 15 * 60_000 }); // B hat heute schon gespielt
+      let rounds = 0;
+      while (whatNext(g) !== 'schluss') {
+        if (whatNext(g) === 'wechsel') startTurn(g, nextKid(g)!.id);
+        const p = g.profiles.find((k) => k.id === g.current)!;
+        // Ein Level dauert bis 4 Minuten, endet aber spätestens eine Minute nach der Ankündigung.
+        let left = 20_000 + random() * 220_000;
+        let grace = 60_000;
+        while (left > 0 && grace > 0) {
+          p.usedMs += 1000;
+          addTurnTime(g.turns, 1000);
+          left -= 1000;
+          if (whatNext(g) !== 'weiter') grace -= 1000;
+        }
+        gameEnded(g.turns, true, 0);
+        expect(++rounds).toBeLessThan(500);
+      }
+      const times = g.profiles.map((p) => p.usedMs);
+      expect(Math.max(...times) - Math.min(...times), `${mode}/${seed}`).toBeLessThanOrEqual(90_000);
+      expect(Math.min(...times)).toBeGreaterThanOrEqual(20 * 60_000);
+      expect(Math.max(...times)).toBeLessThan(23 * 60_000);
+    }
+  });
+  it('wer sich abwechselt, hat dieselbe Spielzeit', () => {
+    const g = group({ mode: 'spiel', skip: ['c'] }, { limitMin: 30 }, { limitMin: 15, extraMin: 10 }, { limitMin: 60 });
+    shareLimit(g);
+    expect(g.profiles.map((p) => [p.limitMin, p.extraMin])).toEqual([[15, 10], [15, 10], [60, 0]]);
+    shareLimit(g, 45);
+    expect(g.profiles.map((p) => p.limitMin)).toEqual([45, 45, 60]);
+    const off = group({}, { limitMin: 30 }, { limitMin: 15 });
+    shareLimit(off);
+    expect(off.profiles.map((p) => p.limitMin)).toEqual([30, 15, 20]);
   });
   it('allein mit Restzeit geht es einfach weiter', () => {
     expect(whatNext(group({ mode: 'spiel', due: true }, {}, full, full))).toBe('weiter');

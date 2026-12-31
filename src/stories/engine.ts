@@ -4,6 +4,7 @@ import { art } from '../art/things';
 import { shape } from '../games/drag';
 import { background } from '../art/scenes';
 import { melody, playMelody, sfx } from '../core/audio';
+import { progress } from '../core/coach';
 import { animate, h } from '../core/dom';
 import { loadPage, pageKey, playBlob, type OwnStory } from '../core/recordings';
 import { hush } from '../core/speech';
@@ -76,6 +77,7 @@ function tell(ctx: Ctx, story: Story): void {
       el.addEventListener('click', () => {
         if (count >= times) return;
         count++;
+        progress(el);
         sfx[sound]();
         if (effect === 'away' && count === times) el.classList.add('gone');
         else if (effect === 'away') el.style.setProperty('--away', String(count / times));

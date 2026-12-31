@@ -7,7 +7,7 @@ import { allowedMs, grantMinutes } from '../core/playTime';
 import { deleteOwn, deletePage, loadPage, ownStories, pageKey, pageKeys, playBlob, record, saveOwn, savePage } from '../core/recordings';
 import { newProfile, profile, save, state, type Profile } from '../core/store';
 import { FAVOURITES, STORIES } from '../stories/content';
-import { newTurns, startTurn, type Turns } from '../core/turns';
+import { newTurns, players, shareLimit, startTurn, takingTurns, type Turns } from '../core/turns';
 import { home } from './home';
 import { ICONS, show } from './shell';
 
@@ -59,6 +59,7 @@ function kidsEditor(p: Profile): HTMLElement {
       h('button', { class: 'secondary', text: '+ Weiteres Kind', click: () => {
         const n = { ...newProfile(), limitMin: p.limitMin };
         state.profiles.push(n);
+        shareLimit(state);
         startTurn(state, n.id);
         save();
         parents();
@@ -86,18 +87,27 @@ function turnsCard(): HTMLElement {
   return card('Abwechselnd spielen',
     choice('Wechsel', TURN_MODES, turns.mode, (v) => {
       turns.mode = v;
+      shareLimit(state);
       startTurn(state, state.current);
     }),
     on && state.profiles.length > 2 ? h('div', { class: 'choice' }, h('span', { class: 'choicelabel', text: 'Wer macht mit?' }),
-      ...state.profiles.map((x) => toggle(label(x), '', !turns.skip.includes(x.id), (v) => (turns.skip = v ? turns.skip.filter((id) => id !== x.id) : [...turns.skip, x.id])))) : null,
-    note('„Nach jedem Level“ gilt auch für jede Geschichte und jedes Lied. Kibi ruft das nächste Kind auf, das dann auf sein Lieblingstier tippt. Ein laufendes Spiel oder eine Geschichte darf immer noch zu Ende gehen. Jedes Kind behält sein eigenes Alter, seine Sticker und seine Spielzeit.'));
+      ...state.profiles.map((x) => toggle(label(x), '', !turns.skip.includes(x.id), (v) => {
+        turns.skip = v ? turns.skip.filter((id) => id !== x.id) : [...turns.skip, x.id];
+        shareLimit(state);
+      }))) : null,
+    note('„Nach jedem Level“ gilt auch für jede Geschichte und jedes Lied. Kibi ruft das nächste Kind auf, das dann auf sein Lieblingstier tippt. Alle bekommen gleich viel Spielzeit: Hat ein Kind überzogen, dürfen die anderen das aufholen. Ein laufendes Level darf noch eine Minute zu Ende gespielt werden, eine Geschichte ganz. Spiele ohne eigenes Ende wie Malen hören nach 3 Minuten von selbst auf, ein Level spätestens nach 5. Jedes Kind behält sein Alter, seine Level und seine Sticker.'));
 }
+
+/** Teilt sich dieses Kind die Spielzeit mit anderen? */
+const sharing = (p: Profile) => takingTurns(state) && players(state).includes(p);
+const timeTitle = (p: Profile) => (sharing(p) ? 'Spielzeit für jedes Kind' : state.profiles.length > 1 ? `Spielzeit für ${label(p)}` : 'Spielzeit');
 
 const animalChoice = (p: Profile) => choice('Lieblingstier', FAVOURITES.map((id) => ({ value: id, text: named(id).name, icon: art(id) })), p.animal, (v) => (p.animal = v));
 const ageChoice = (p: Profile) => choice('Alter', [2, 3, 4, 5, 6].map((n) => ({ value: n, text: n === 6 ? '6+' : String(n) })), p.age, (v) => (p.age = v));
 const limitChoice = (p: Profile) => choice('Spielzeit pro Tag', LIMITS.map((n) => ({ value: n, text: n === 0 ? 'Unbegrenzt' : `${n} Min.` })), p.limitMin, (v) => {
   p.limitMin = v;
   p.extraMin = 0;
+  if (players(state).includes(p)) shareLimit(state, v);
 });
 
 const startButton = () => h('button', {
@@ -128,7 +138,7 @@ export function welcome(): void {
     h('header', {}, h('h1', { text: 'Willkommen bei Rokibe' }), note('Richte die App kurz für dein Kind ein. Alles bleibt auf diesem Gerät.')),
     card(state.profiles.length > 1 ? 'Deine Kinder' : 'Dein Kind', kidsEditor(p), nameField(p), ageChoice(p), animalChoice(p)),
     state.profiles.length > 1 ? turnsCard() : null,
-    card(state.profiles.length > 1 ? `Spielzeit für ${label(p)}` : 'Spielzeit', limitChoice(p), note('Ist die Zeit um, darf dein Kind das Spiel oder die Geschichte noch beenden. Danach schläft Kibi.')),
+    card(timeTitle(p), limitChoice(p), note('Ist die Zeit um, darf dein Kind das Spiel oder die Geschichte noch beenden. Danach schläft Kibi.')),
     card('Kindermodus', lockHelp(), exitSteps(), startButton(),
       h('button', { class: 'secondary', text: 'Erst ohne Kindermodus ansehen', click: () => {
         state.onboarded = true;
@@ -149,7 +159,8 @@ export function parents(): void {
   const used = Math.floor(p.usedMs / 60_000);
   const allowed = allowedMs(p);
   const more = h('button', { class: 'secondary', text: '10 Minuten mehr heute', click: () => {
-    grantMinutes(p, 10);
+    for (const x of sharing(p) ? players(state) : [p]) grantMinutes(x, 10);
+    shareLimit(state);
     save();
     parents();
   } });
@@ -158,8 +169,8 @@ export function parents(): void {
   show(h('div', { class: 'screen parents' }, h('div', { class: 'plist' },
     h('header', { class: 'pheader' }, h('h1', { text: 'Elternbereich' }), close),
     card('Kindermodus', lockHelp(), exitSteps(), startButton()),
-    card(state.profiles.length > 1 ? `Spielzeit für ${label(p)}` : 'Spielzeit', limitChoice(p),
-      h('p', { text: allowed === Infinity ? `Heute gespielt: ${used} Minuten` : `Heute gespielt: ${used} von ${Math.round(allowed / 60_000)} Minuten` }),
+    card(timeTitle(p), limitChoice(p),
+      h('p', { text: `Heute gespielt: ${sharing(p) ? players(state).map((x) => `${label(x)} ${Math.floor(x.usedMs / 60_000)}`).join(', ') : used}${allowed === Infinity ? '' : ` von ${Math.round(allowed / 60_000)}`} Minuten` }),
       p.limitMin ? more : null, note('Ist die Zeit um, darf dein Kind das Spiel oder die Geschichte noch beenden. Danach schläft Kibi bis zum nächsten Tag.')),
     card('Kinder',
       kidsEditor(p), nameField(p), ageChoice(p), animalChoice(p),

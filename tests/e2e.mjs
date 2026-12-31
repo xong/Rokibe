@@ -1,6 +1,7 @@
 /**
  * Spielt jede Aktivität einmal im echten Browser durch, im Hoch- und Querformat.
  * Der Roboter macht immer den Handgriff, den auch Kibis Zeigehand vormacht ([data-next] und wayOf).
+ * PART=alle spielt jedes Level jedes Spiels auf drei Bildschirmgrößen. So läuft es auf GitHub vor jedem Bau der App.
  * Aufruf: npm run build && npm run e2e   (benötigt Playwright; SHOTS=ordner speichert Bilder)
  */
 import { createRequire } from 'node:module';
@@ -31,13 +32,17 @@ const speedUp = () => {
 const kid = (over = {}) => ({ known: {}, id: 'k1', name: 'Mika', age: 3, animal: 'fuchs', limitMin: 0, extraMin: 0, usedDay: '', usedMs: 0, stickers: ['kuh', 'ball'], placed: [], showAll: true, progress: {}, ...over });
 const stateOf = (p, more = {}) => ({ onboarded: true, kidMode: false, current: 'k1', profiles: [kid(p)], volumeCap: 60, lockVolume: true, ...more });
 
-async function open(viewport, state, { fast = true, touch = false } = {}) {
+async function open(viewport, state, { fast = true, touch = true } = {}) {
   const context = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch });
   const page = await context.newPage();
   page.on('pageerror', (e) => problems.push(`Fehler: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && problems.push(`Konsole: ${m.text()}`));
   if (fast) await page.addInitScript(speedUp);
-  await page.addInitScript(() => (window.spokenByDevice = []));
+  await page.addInitScript(() => {
+    window.spokenByDevice = [];
+    window.steps = 0;
+    addEventListener('progress', () => window.steps++, true);
+  });
   if (state) await page.addInitScript((s) => localStorage.getItem('rokibe') ?? localStorage.setItem('rokibe', s), JSON.stringify(state));
   await page.goto(URL);
   return page;
@@ -45,33 +50,104 @@ async function open(viewport, state, { fast = true, touch = false } = {}) {
 
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.png` }) : null);
 
-/** Tippt markierte Elemente an, bis gejubelt wird oder die Aktivität selbst endet. */
-async function solve(page, name) {
+/** Echte Berührungen wie auf dem Handy. Die Maus verhält sich beim Schieben anders und übersieht Fehler. */
+async function finger(page) {
+  if (page.finger) return page.finger;
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1], id: 1 }] : [] });
+  return (page.finger = async (way) => {
+    await send('touchStart', way[0]);
+    for (let k = 1; k < way.length; k++) for (let i = 1; i <= 5; i++) {
+      const [a, b] = [way[k - 1], way[k]];
+      await send('touchMove', [a[0] + ((b[0] - a[0]) * i) / 5, a[1] + ((b[1] - a[1]) * i) / 5]);
+    }
+    await send('touchEnd');
+  });
+}
+
+/** Zusätzliche Kontrollen: Ist nach dem Handgriff wirklich passiert, was das Kind sehen soll? */
+const LACK = { rote: '#e5484d', blaue: '#3b8fe0', gelbe: '#f7c325', grüne: '#4fae3f' };
+const RESULTS = {
+  autowaschen: async (page, did) => {
+    const color = LACK[did.label];
+    if (color && !(await page.waitForFunction((c) => document.querySelector('.carbox .layer')?.innerHTML.includes(c), color, { timeout: 1500 }).catch(() => null))) return `Lack wird nicht ${did.label}`;
+  },
+};
+
+/**
+ * Macht den markierten Handgriff, bis gejubelt wird oder die Aktivität selbst endet.
+ * Jeder Handgriff muss sofort etwas bewirken. Klappt er erst beim zweiten Versuch, ist das schon ein Fehler:
+ * Genau so blieb das Lackieren in der Autowäsche unbemerkt kaputt.
+ */
+async function solve(page, name, id) {
   const badge = () => page.$eval('.levelbadge', (b) => b.textContent).catch(() => null);
   const step = await badge();
-  for (let i = 0; i < 250; i++) {
+  const move = await finger(page);
+  let idle = 0;
+  let restless = 0;
+  let covered = 0;
+  let lastSpot = '';
+  const until = Date.now() + 90_000;
+  for (let i = 0; Date.now() < until; i++) {
     // Der kleine Jubel ist im Zeitraffer schnell vorbei, dann zählt das nächste Level.
     if ((await page.$('.party')) || (await badge()) !== step) return true;
     if (!(await page.$('.play'))) return true;
     const box = await page.evaluate(() => {
+      let hidden = null;
       for (const el of document.querySelectorAll('.stage [data-next]')) {
         const r = el.getBoundingClientRect();
         const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
         if (!(r.width && x > 0 && y > 0 && x < innerWidth && y < innerHeight)) continue;
         const { kind, start, way } = window.wayOf(el);
+        // Liegt etwas darüber, trifft der Finger nicht. Dann erst einmal das nächste passende Ding.
+        const top = document.elementFromPoint(...way[0]);
+        if (kind !== 'slide' && kind !== 'trace' && kind !== 'rub' && !start.contains(top)) {
+          hidden ??= start.getAttribute('aria-label') ?? start.className;
+          continue;
+        }
         const s = start.getBoundingClientRect();
-        return { kind, way, w: s.width, h: s.height };
+        window.before = { el, steps: window.steps, at: way.flat().map(Math.round).join() };
+        const seen = kind === 'rub' || way.every(([a, b]) => a > 0 && b > 0 && a < innerWidth && b < innerHeight);
+        return { kind, way, seen, w: s.width, h: s.height, label: start.getAttribute('aria-label') };
       }
-      return null;
+      return hidden && { hidden };
     });
+    if (box?.hidden) {
+      if (++covered === 60) problems.push(`${name}: ${box.hidden} ist verdeckt`);
+      if (covered > 60) return true;
+      await page.waitForTimeout(100);
+      continue;
+    }
+    covered = 0;
+    // Wer gerade erst hereinfährt, wird noch nicht angefasst. Seifenblasen und Fallendes ruhen nie.
+    const spot = box?.way.flat().map(Math.round).join();
+    if (box && box.kind !== 'slide' && box.label !== 'Seifenblase' && (spot !== lastSpot || !box.seen) && restless++ < 30) {
+      lastSpot = spot;
+      await page.waitForTimeout(50);
+      continue;
+    }
+    lastSpot = '';
     if (box) {
+      if (!box.seen) problems.push(`${name}: Ziel liegt außerhalb des Bildes (${box.label ?? '?'})`);
+      restless = 0;
       if (box.kind !== 'trace' && Math.min(box.w, box.h) < 40) problems.push(`${name}: Tippfläche nur ${Math.round(box.w)}×${Math.round(box.h)}`);
-      if (box.kind === 'tap') await page.mouse.click(...box.way[0]);
-      else {
-        await page.mouse.move(...box.way[0]);
-        await page.mouse.down();
-        for (const p of box.way.slice(1)) await page.mouse.move(...p, { steps: 5 });
-        await page.mouse.up();
+      await move(box.way);
+      // Fortschritt, ein neuer nächster Schritt oder das Ende. Beim Korb und bei Blasen bewegt sich ohnehin alles.
+      const worked = box.kind === 'slide' || await page.waitForFunction(() => {
+        const { el, steps, at } = window.before;
+        if (window.steps > steps || document.querySelector('.party') || !el.isConnected || !el.hasAttribute('data-next')) return true;
+        // Beim Nachfahren wandert der Startpunkt mit. Ein weggelaufenes Ziel ist dagegen kein Fortschritt.
+        return window.wayOf(el).kind === 'trace' && window.wayOf(el).way.flat().map(Math.round).join() !== at;
+      }, null, { timeout: 700, polling: 30 }).catch(() => null);
+      if (worked) {
+        idle = 0;
+        const wrong = await RESULTS[id]?.(page, box);
+        if (wrong) problems.push(`${name}: ${wrong}`);
+      } else {
+        // Eine Seifenblase kann dem Finger davonschweben, alles andere hält still.
+        const most = box.label === 'Seifenblase' ? 10 : 3;
+        if (++idle >= most || most === 3) problems.push(`${name}: Handgriff wirkt nicht (${box.kind} „${box.label ?? '?'}“)`);
+        if (idle >= most) return true;
       }
     } else {
       const done = await page.$('.donebutton');
@@ -116,11 +192,12 @@ async function enterGame(page, id) {
 }
 
 /** Spielt ausgewählte Level aller Levelspiele. */
-async function levels(size, steps) {
-  const all = ['seifenblasen', 'werMachtMuh', 'kuckuck', 'zaehlen', 'formen', 'fuettern', 'aufraeumen', 'anziehen', 'puzzle', 'schatten', 'memory', 'geraeuschememory', 'wimmelbild', 'reime', 'muster', 'labyrinth',
-    'fangen', 'unterschiede', 'punkte', 'pizza', 'torte', 'plaetzchen', 'eisdiele', 'tierarzt', 'autowaschen', 'garten'];
+const GAMES = ['seifenblasen', 'werMachtMuh', 'kuckuck', 'zaehlen', 'formen', 'fuettern', 'aufraeumen', 'anziehen', 'puzzle', 'schatten', 'memory', 'geraeuschememory', 'wimmelbild', 'reime', 'muster', 'labyrinth',
+  'fangen', 'unterschiede', 'punkte', 'pizza', 'torte', 'plaetzchen', 'eisdiele', 'tierarzt', 'autowaschen', 'garten', 'klavier'];
+
+async function levels(size, steps, games = GAMES) {
   const page = await open(SIZES[size], stateOf({ age: 5, allLevels: true }));
-  for (const id of all) {
+  for (const id of games) {
     if (only && !only.includes(id)) continue;
     await page.goto(URL);
     await enterGame(page, id);
@@ -133,7 +210,7 @@ async function levels(size, steps) {
       await shot(page, name);
       const cut = await outside(page);
       expect(!cut.length, `${name}: ragt aus dem Bild: ${cut}`);
-      expect(await solve(page, name), `${name}: nicht lösbar`);
+      expect(await solve(page, name, id), `${name}: nicht lösbar`);
       played++;
       if (!(await page.$('.party'))) continue;
       if (await page.$('.party .again')) {
@@ -200,16 +277,30 @@ async function tour(size, age) {
 async function unspoken(page, where) {
   if (!process.env.MUTE) for (const text of new Set(await page.evaluate(() => window.spokenByDevice))) problems.push(`Nicht vertont (${where}): ${text}`);
 }
-const part = process.env.PART; // 'level' oder 'rest', damit sich die Prüfung aufteilen lässt
-if (part !== 'rest') {
+const part = process.env.PART; // 'level', 'rest' oder 'alle', damit sich die Prüfung aufteilen lässt
+const report = (where) => (e) => problems.push(`${where}: ${e.message.split('\n').slice(0, 8).join(' ')}`);
+if (part === 'alle') {
+  // Jedes Spiel, jedes Level. SHARD=2/8 nimmt den zweiten von acht Teilen, WORKERS spielt mehrere Spiele gleichzeitig.
+  const [nth, of] = (process.env.SHARD ?? '1/1').split('/').map(Number);
+  const sizes = process.env.SIZES?.split(',') ?? Object.keys(SIZES);
+  const jobs = sizes.flatMap((size, s) => GAMES.map((id, g) => ({ size, id, n: g + s }))).filter((j) => j.n % of === nth - 1 && (!only || only.includes(j.id)));
+  await Promise.all(Array.from({ length: Number(process.env.WORKERS ?? 2) }, async () => {
+    for (let j; (j = jobs.shift());) {
+      const t = Date.now();
+      await levels(j.size, (process.env.LEVELS?.split(',') ?? Array.from({ length: 30 }, (_, i) => i + 1)).map(Number), [j.id]).catch(report(`${j.size} ${j.id}`));
+      console.log(`${problems.some((p) => p.startsWith(`${j.size}-${j.id}-`) || p.startsWith(`${j.size} ${j.id}:`)) ? 'FEHLER' : 'ok    '} ${j.id} (${j.size}, ${Math.round((Date.now() - t) / 1000)} s)`);
+    }
+  }));
+} else if (part !== 'rest') {
   const [size, from] = (process.env.LEVELS ?? 'handyquer:1').split(':');
-  await levels(size, Array.from({ length: Math.ceil((31 - from) / 3) }, (_, i) => Number(from) + i * 3)).catch((e) => problems.push(`Level ${size}: ${e.message.split('\n').slice(0, 8).join(' ')}`));
+  await levels(size, Array.from({ length: Math.ceil((31 - from) / 3) }, (_, i) => Number(from) + i * 3)).catch(report(`Level ${size}`));
 }
-const tours = part === 'level' ? [] : [['handyquer', 3], ['handyquer', 5], ['handyhoch', 3], ['handyhoch', 5], ['tablet', 2], ['tablet', 5]];
+const rest = part !== 'level' && part !== 'alle';
+const tours = !rest ? [] : [['handyquer', 3], ['handyquer', 5], ['handyhoch', 3], ['handyhoch', 5], ['tablet', 2], ['tablet', 5]];
 await Promise.all(tours.map(([size, age]) => tour(size, age).catch((e) => problems.push(`${size}-${age}: ${e.message.split('\n')[0]}`))));
 
 // Spielzeit: Das laufende Spiel darf zu Ende gespielt werden, danach ist Schluss.
-if (part !== 'level') {
+if (rest) {
   const today = new Date();
   const usedDay = `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
   const page = await open(SIZES.tablet, stateOf({ limitMin: 5, usedDay, usedMs: 5 * 60_000 - 9000 }));
@@ -246,7 +337,7 @@ if (part !== 'level') {
 }
 
 // Mehrere Kinder: beim ersten Start anlegen, dann abwechselnd spielen.
-if (part !== 'level') {
+if (rest) {
   const page = await open(SIZES.tablet, null);
   await page.fill('.field input', 'Mika');
   await page.click('text=+ Weiteres Kind');
@@ -276,8 +367,35 @@ if (part !== 'level') {
   await page.context().close();
 }
 
+// Abwechseln: Auch ein Spiel ohne eigenes Ende, ein liegen gelassenes Level und eine nicht weitergeblätterte Geschichte geben irgendwann ab.
+if (rest) await Promise.all([['Spiele', 'malen'], ['Spiele', 'formen'], ['Musik', 'klavierfrei'], ['Geschichten', 'weck-den-baeren']].map(async ([pad, id]) => {
+  const page = await open(SIZES.tablet, stateOf({}, { profiles: [kid(), kid({ id: 'k2', name: 'Lena' })], turns: { mode: 'spiel', skip: [], ms: 0, due: false } }));
+  await page.click(`.pad[aria-label="${pad}"]`);
+  await page.waitForSelector('.tile');
+  while (!(await page.$(`.tile[data-id="${id}"]`))) await page.click('.turn.next');
+  await page.click(`.tile[data-id="${id}"]`);
+  expect(await page.waitForSelector('.handover', { timeout: 75_000 }).catch(() => null), `Abwechseln: ${id} endet nicht von selbst`);
+  await unspoken(page, `Abwechseln ${id}`);
+  await page.context().close();
+}));
+
+// Gerecht: Mika hat acht statt fünf Minuten gespielt, also darf Lena aufholen, obwohl auch ihre Zeit um ist.
+if (rest) {
+  const today = new Date();
+  const usedDay = `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
+  const two = (a, b) => stateOf({}, { profiles: [kid({ limitMin: 5, usedDay, usedMs: a * 60_000 }), kid({ id: 'k2', name: 'Lena', limitMin: 5, usedDay, usedMs: b * 60_000 })], turns: { mode: 'spiel', skip: [], ms: 0, due: false } });
+  let page = await open(SIZES.tablet, two(8, 5));
+  expect(await page.waitForSelector('.handover', { timeout: 3000 }).catch(() => null), 'Abwechseln: Lena darf nicht aufholen');
+  await page.click('.nextkid', { force: true });
+  expect(await page.waitForSelector('.home', { timeout: 3000 }).catch(() => null), 'Abwechseln: Lena kann nicht spielen');
+  await page.context().close();
+  page = await open(SIZES.tablet, two(8, 7.8));
+  expect(await page.waitForSelector('.goodbye', { timeout: 3000 }).catch(() => null), 'Abwechseln: kein Schluss, obwohl beide gleich lange gespielt haben');
+  await page.context().close();
+}
+
 // Kindermodus: kein Elternknopf, heraus nur mit beiden Diagonalen.
-if (part !== 'level') {
+if (rest) {
   const page = await open({ width: 390, height: 780 }, stateOf({}, { kidMode: true }), { fast: false, touch: true });
   await page.waitForSelector('.home');
   expect(!(await page.$('.parentbutton')), 'Kindermodus: Elternknopf sichtbar');
@@ -302,7 +420,7 @@ if (part !== 'level') {
 }
 
 // „Weck den Bären!“: Die Wolke muss nach jedem Tipp noch ganz erreichbar sein, auch wenn die Animation fertig ist.
-if (part !== 'level') await Promise.all(Object.values(SIZES).map(async (viewport) => {
+if (rest) await Promise.all(Object.values(SIZES).map(async (viewport) => {
   const page = await open(viewport, stateOf({}), { fast: false });
   await page.click('.pad[aria-label="Geschichten"]');
   await page.click('.tile[data-id="weck-den-baeren"]');
@@ -321,7 +439,7 @@ if (part !== 'level') await Promise.all(Object.values(SIZES).map(async (viewport
 }));
 
 // Ausmalbilder: Farbe wählen, Fläche tippen, nach dem Neustart ist alles noch da.
-if (part !== 'level') {
+if (rest) {
   const page = await open(SIZES.tablet, stateOf({}));
   const enter = async () => {
     await page.click('.pad[aria-label="Spiele"]');
@@ -364,7 +482,7 @@ if (part !== 'level') {
 }
 
 // Erster Start
-if (part !== 'level') {
+if (rest) {
   const page = await open({ width: 390, height: 780 }, null);
   await page.waitForSelector('.parents');
   await shot(page, 'eltern-0-willkommen');

@@ -138,6 +138,8 @@ const carwash: Activity = {
       const picture = h('div', { class: 'layer', html: vehicle(id, color) });
       const dirt = h('div', { class: 'layer dirt', html: mud(ramp(step, [7, 9, 12, 15])) });
       const car = h('div', { class: 'carbox driving' }, picture, dirt);
+      // Sonst führe der Wagen noch einmal los, sobald das Leuchten beim Lackieren endet.
+      car.addEventListener('animationend', (e) => e.target === car && car.classList.remove('driving'));
       const aside = h('div', { class: 'aside bar' });
       ctx.stage.replaceChildren(h('div', { class: 'col garage' }, car, aside));
       // Schmutz nur auf dem Fahrzeug zeigen: Die Silhouette dient als Maske.
