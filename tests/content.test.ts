@@ -1,5 +1,4 @@
 import { expect, it } from 'vitest';
-// @ts-expect-error Vite liefert die Datei als Text
 import robot from './e2e.mjs?raw';
 import { ACTIVITIES } from '../src/catalog';
 import { artInner } from '../src/art/things';
