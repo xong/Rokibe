@@ -329,7 +329,9 @@ const peekaboo: Activity = {
         [slot[a], slot[b]] = [slot[b]!, slot[a]!];
         els.forEach((el, i) => {
           el.style.transition = `translate ${pace}ms ease-in-out`;
-          el.style.translate = `calc(${slot[i]! - i} * (100% + 4cqmin)) 0`;
+          // Echte Plätze messen: Im Hochformat stehen die Kisten in zwei Reihen.
+          const [from, to] = [el, els[slot[i]!]!];
+          el.style.translate = `${to.offsetLeft - from.offsetLeft}px ${to.offsetTop - from.offsetTop}px`;
         });
         sfx.tap();
         if (!(await ctx.wait(pace + 120))) return;
