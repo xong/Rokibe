@@ -235,7 +235,7 @@ const seek: Activity = {
     const els = things.map((t, i) => {
       const x = ((i % cols) + 0.5) * (100 / cols) + (rnd(7) - 3) * (4 / cols);
       const y = (Math.floor(i / cols) + 0.5) * (100 / rows) + (rnd(7) - 3) * (4 / rows);
-      const el = h('button', { class: 'speck', 'aria-label': named(t.id).name, style: `left:${x}%;top:${y}%;--tilt:${rnd(30) - 15}deg`, html: look(t) });
+      const el = h('button', { class: 'speck', 'aria-label': named(t.id).name, style: `left:clamp(var(--z) * 0.6, ${x}%, 100% - var(--z) * 0.6);top:clamp(var(--z) * 0.6, ${y}%, 100% - var(--z) * 0.6);--tilt:${rnd(30) - 15}deg`, html: look(t) });
       el.addEventListener('click', async () => {
         if (busy) return;
         const goal = wanted[target]!;
